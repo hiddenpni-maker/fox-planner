@@ -469,6 +469,7 @@ export function FoxStoreProvider({ children }: { children: React.ReactNode }) {
 
   const toggleTheme = useCallback(() => {
     const order: ThemePresetId[] = [
+      'cosmicCalm',
       'midnightSage',
       'warmPaper',
       'forestFox',

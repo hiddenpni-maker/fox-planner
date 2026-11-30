@@ -19,7 +19,9 @@ import { useFoxStore } from '../store/FoxStoreContext';
 import type { PomodoroPhase } from '../types/planner';
 import { toDateKey } from '../utils/dateUtils';
 import { getFoxRank, getMoodPomodoroRecommendation } from '../utils/rewards';
+import { StudyMusicModal } from '../components/StudyMusicModal';
 import { AMBIENT_SOUND_OPTIONS, type AmbientSoundId, startAmbientSound, stopAmbientSound } from '../utils/ambientAudio';
+import { getActiveStudyTrack, stopStudyTrack, type StudyMusicTrack } from '../utils/studyMusicPlayer';
 
 const RING_SIZE = 248;
 const STROKE_WIDTH = 12;
@@ -55,6 +57,8 @@ export function PomodoroScreen() {
   const [customModalOpen, setCustomModalOpen] = useState(false);
   const [zenMode, setZenMode] = useState(false);
   const [ambientId, setAmbientId] = useState<AmbientSoundId>('none');
+  const [musicModalOpen, setMusicModalOpen] = useState(false);
+  const [activeMusicTrack, setActiveMusicTrack] = useState<StudyMusicTrack | null>(() => getActiveStudyTrack());
 
   const [focusMinsStr, setFocusMinsStr] = useState(String(state.pomodoroSettings.focusMinutes));
   const [shortMinsStr, setShortMinsStr] = useState(String(state.pomodoroSettings.shortBreakMinutes));
@@ -463,6 +467,78 @@ export function PomodoroScreen() {
         </View>
       </View>
 
+
+      {/* Online Study Music Radio & Custom Local Audio Library */}
+      <TouchableOpacity
+        activeOpacity={0.85}
+        onPress={() => setMusicModalOpen(true)}
+        style={[
+          styles.panelCard,
+          {
+            backgroundColor: activeMusicTrack ? theme.primarySoft : theme.surface,
+            borderColor: activeMusicTrack ? theme.primary : theme.border,
+            flexDirection: isRTL ? 'row-reverse' : 'row',
+            alignItems: 'center',
+            gap: 12,
+          },
+        ]}
+      >
+        <View
+          style={{
+            width: 42,
+            height: 42,
+            borderRadius: 15,
+            backgroundColor: activeMusicTrack ? theme.primary : theme.primarySoft,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Ionicons
+            name={activeMusicTrack ? 'radio' : 'musical-notes-outline'}
+            size={20}
+            color={activeMusicTrack ? '#FFFFFF' : theme.primary}
+          />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text rawTone style={{ color: theme.text, fontSize: 13.5, fontWeight: '900', textAlign: isRTL ? 'right' : 'left' }}>
+            {activeMusicTrack
+              ? activeMusicTrack.title
+              : lang === 'fa'
+              ? 'موسیقی آنلاین مطالعه و آهنگ‌های دلخواه 🎧'
+              : 'Online Study Music & Custom Tracks 🎧'}
+          </Text>
+          <Text rawTone style={{ color: activeMusicTrack ? theme.primary : theme.textMuted, fontSize: 11.5, marginTop: 2, textAlign: isRTL ? 'right' : 'left' }}>
+            {activeMusicTrack
+              ? lang === 'fa'
+                ? 'در حال پخش • لمس کن برای تغییر ایستگاه یا توقف'
+                : 'Now playing • Tap to change station or stop'
+              : lang === 'fa'
+              ? 'لیست رایگان Lo-Fi، پیانو، امبینت (SomaFM & Radio Browser) + افزودن MP3'
+              : 'Free Lo-Fi, Piano, Ambient streams + upload your own MP3'}
+          </Text>
+        </View>
+        {activeMusicTrack ? (
+          <TouchableOpacity
+            onPress={() => {
+              stopStudyTrack();
+              setActiveMusicTrack(null);
+            }}
+            style={{
+              width: 34,
+              height: 34,
+              borderRadius: 17,
+              backgroundColor: theme.dangerSoft,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Ionicons name="stop" size={16} color={theme.danger} />
+          </TouchableOpacity>
+        ) : (
+          <Ionicons name={isRTL ? 'chevron-back' : 'chevron-forward'} size={18} color={theme.textMuted} />
+        )}
+      </TouchableOpacity>
+
       {/* Focus Discipline & Audio Cue Tools */}
       <View style={[styles.toolsGrid, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
         <TouchableOpacity
@@ -739,6 +815,13 @@ export function PomodoroScreen() {
           </View>
         </View>
       </Modal>
+      <StudyMusicModal
+        visible={musicModalOpen}
+        activeTrack={activeMusicTrack}
+        onActiveTrackChange={setActiveMusicTrack}
+        onStopAmbient={() => setAmbientId('none')}
+        onClose={() => setMusicModalOpen(false)}
+      />
     </ScrollView>
   );
 }

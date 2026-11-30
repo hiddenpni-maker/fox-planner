@@ -447,14 +447,16 @@ function FoxPlannerShell() {
 
           {renderActiveScreen()}
 
-          <SafeAreaView
-            edges={['bottom']}
-            style={[
-              styles.bottomBarSafe,
-              { backgroundColor: theme.tabBarBg, borderTopColor: theme.border },
-            ]}
-          >
-            <View style={styles.bottomBar}>
+          <SafeAreaView edges={['bottom']} style={styles.floatingDockOuter}>
+            <View
+              style={[
+                styles.bottomBar,
+                {
+                  backgroundColor: theme.tabBarBg,
+                  borderColor: theme.border,
+                },
+              ]}
+            >
               {mobileTabOrder.map((tab) => {
                 const active = activeTab === tab;
                 const icons = TAB_ICONS[tab];
@@ -673,14 +675,26 @@ const styles = StyleSheet.create({
     borderRadius: 13,
     borderWidth: 1,
   },
-  bottomBarSafe: {
-    borderTopWidth: 1,
+  floatingDockOuter: {
+    paddingHorizontal: 14,
+    paddingBottom: 10,
+    paddingTop: 6,
+    backgroundColor: 'transparent',
   },
   bottomBar: {
     flexDirection: 'row',
-    paddingHorizontal: 6,
-    paddingTop: 6,
-    paddingBottom: 6,
+    alignItems: 'center',
+    justifyContent: 'space-around',
+    paddingHorizontal: 8,
+    paddingTop: 7,
+    paddingBottom: 7,
+    borderRadius: 32,
+    borderWidth: 1,
+    shadowColor: '#000000',
+    shadowOpacity: 0.24,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 10,
   },
   tabBtn: {
     flex: 1,

@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Text } from '../components/FoxText';
 import { Ionicons } from '@expo/vector-icons';
+import Svg, { Circle } from 'react-native-svg';
+import { BREATHING_PATTERNS, BreathingStudioModal, type BreathingPatternConfig } from '../components/BreathingStudioModal';
 import { FoxMascot } from '../components/FoxMascot';
 import { SectionHelpButton } from '../components/SectionHelpButton';
 import { DAILY_HEALTH_HABITS, WELLNESS_GUIDES } from '../data/wellnessGuides';
@@ -36,6 +38,14 @@ export function WellnessScreen() {
   const [breathingActive, setBreathingActive] = useState(false);
   const [breathingTick, setBreathingTick] = useState(0);
   const [breathSoundEnabled, setBreathSoundEnabled] = useState(true);
+  const [studioOpen, setStudioOpen] = useState(false);
+  const [selectedPattern, setSelectedPattern] = useState<BreathingPatternConfig>(BREATHING_PATTERNS[0]);
+  const [customEditorOpen, setCustomEditorOpen] = useState(false);
+  const [customInhale, setCustomInhale] = useState(4);
+  const [customHold, setCustomHold] = useState(4);
+  const [customExhale, setCustomExhale] = useState(6);
+  const [customMins, setCustomMins] = useState(5);
+
   const breathScale = useRef(new Animated.Value(0.82)).current;
 
   useEffect(() => {
@@ -352,96 +362,248 @@ export function WellnessScreen() {
           </View>
         ) : null}
 
-        {/* PANEL 3: Guided Animated Box Breathing */}
+        {/* PANEL 3: Samsung Health / One UI Inspired Breathing Studio Grid */}
         {wellnessSection === 'breathing' ? (
-          <View style={[styles.breathHeroCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-            <Text style={[styles.cardHeading, { color: theme.text, textAlign: 'center' }]}>
-              {strings.wellness.breathingTitle}
-            </Text>
-            <Text style={[styles.breathSub, { color: theme.textMuted, textAlign: 'center', marginTop: 6 }]}>
-              {lang === 'fa'
-                ? 'کاهش فوری استرس امتحان و آرام‌سازی ذهن پیش از شروع تمرکز'
-                : 'Reduce pre-study anxiety and calm focus in 60 gentle seconds'}
-            </Text>
-
-            <View style={styles.breathCircleStage}>
-              <Animated.View
-                style={[
-                  styles.breathHalo,
-                  {
-                    backgroundColor: breathingActive ? theme.successSoft : theme.primarySoft,
-                    borderColor: breathingActive ? theme.success : theme.primary,
-                    transform: [{ scale: breathScale }],
-                  },
-                ]}
-              >
-                <FoxMascot mood={breathingActive ? 'calm' : 'rest'} size={86} theme={theme} />
-              </Animated.View>
+          <View style={{ gap: 14 }}>
+            <View
+              style={{
+                borderRadius: 26,
+                padding: 18,
+                backgroundColor: '#19153D',
+                borderWidth: 1,
+                borderColor: 'rgba(167,139,250,0.22)',
+                gap: 6,
+              }}
+            >
+              <Text rawTone style={{ color: '#F5F3FF', fontSize: 18, fontWeight: '900', textAlign: isRTL ? 'right' : 'left' }}>
+                {lang === 'fa' ? 'انتخاب تمرین تنفس' : 'Choose a breathing exercise'}
+              </Text>
+              <Text rawTone style={{ color: '#C4B5FD', fontSize: 12.5, lineHeight: 20, textAlign: isRTL ? 'right' : 'left' }}>
+                {lang === 'fa'
+                  ? 'یکی از الگوهای زیر را لمس کن تا استودیوی تمام‌صفحه تنفس با انیمیشن نرم و صدای آرامش‌بخش شروع شود.'
+                  : 'Tap any pattern below to launch the full-screen immersive breathing studio with soothing harmonic audio.'}
+              </Text>
             </View>
 
-            {breathingActive ? (
-              <Text style={[styles.breathCue, { color: theme.success, textAlign: 'center' }]}>
-                {breathPhaseLabel} ({localizeDigits(breathCountInPhase, lang)})
-              </Text>
-            ) : (
-              <Text style={{ color: theme.textSecondary, fontSize: 12.5, textAlign: 'center', fontWeight: '700' }}>
-                {lang === 'fa' ? '۴ ثانیه دم • ۴ ثانیه حبس • ۴ ثانیه بازدم • ۴ ثانیه سکوت' : '4s Inhale • 4s Hold • 4s Exhale • 4s Hold'}
-              </Text>
-            )}
+            {/* 2x2 Cosmic Pattern Cards Grid */}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+              {BREATHING_PATTERNS.map((pat, idx) => {
+                const accent = idx === 0 ? '#C084FC' : idx === 1 ? '#818CF8' : '#38BDF8';
+                return (
+                  <TouchableOpacity
+                    key={pat.id}
+                    activeOpacity={0.86}
+                    onPress={() => {
+                      setSelectedPattern(pat);
+                      setStudioOpen(true);
+                    }}
+                    style={{
+                      width: '48%',
+                      minHeight: 158,
+                      borderRadius: 26,
+                      padding: 16,
+                      backgroundColor: '#231E4F',
+                      borderWidth: 1,
+                      borderColor: 'rgba(167,139,250,0.2)',
+                      justifyContent: 'space-between',
+                      overflow: 'hidden',
+                    }}
+                  >
+                    {/* Subtle glowing lotus emblem in corner */}
+                    <View
+                      style={{
+                        position: 'absolute',
+                        top: 12,
+                        ...(isRTL ? { left: -8 } : { right: -8 }),
+                        opacity: 0.72,
+                      }}
+                      pointerEvents="none"
+                    >
+                      <Svg width={78} height={78} viewBox="0 0 80 80">
+                        <Circle cx={40} cy={26} r={18} fill={accent} fillOpacity={0.35} />
+                        <Circle cx={40} cy={54} r={18} fill={accent} fillOpacity={0.35} />
+                        <Circle cx={26} cy={40} r={18} fill={accent} fillOpacity={0.35} />
+                        <Circle cx={54} cy={40} r={18} fill={accent} fillOpacity={0.35} />
+                      </Svg>
+                    </View>
 
-            <TouchableOpacity
-              onPress={() => {
-                if (breathingActive) {
-                  setBreathingActive(false);
-                  setBreathingTick(0);
-                } else {
-                  setBreathingTick(0);
-                  setBreathingActive(true);
-                }
-              }}
-              style={[
-                styles.breathBigBtn,
-                { backgroundColor: breathingActive ? theme.dangerSoft : theme.success },
-              ]}
-            >
-              <Text style={{ color: breathingActive ? theme.danger : '#FFFFFF', fontWeight: '900', fontSize: 14 }}>
-                {breathingActive ? strings.wellness.breathingStop : strings.wellness.breathingStart}
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={() => {
-                setBreathSoundEnabled((v) => {
-                  const next = !v;
-                  if (!next) stopBreathingAudio();
-                  return next;
-                });
-              }}
-              style={[
-                styles.breathAudioPill,
-                {
-                  backgroundColor: breathSoundEnabled ? theme.successSoft : theme.surfaceElevated,
-                  borderColor: breathSoundEnabled ? theme.success : theme.border,
-                  flexDirection: isRTL ? 'row-reverse' : 'row',
-                },
-              ]}
-            >
-              <Ionicons
-                name={breathSoundEnabled ? 'volume-high-outline' : 'volume-mute-outline'}
-                size={16}
-                color={breathSoundEnabled ? theme.success : theme.textMuted}
-              />
-              <Text style={{ color: breathSoundEnabled ? theme.success : theme.textMuted, fontSize: 12, fontWeight: '800' }}>
-                {lang === 'fa'
-                  ? breathSoundEnabled
-                    ? 'راهنمای صوتی دم و بازدم فعال (مناسب چشم بسته)'
-                    : 'راهنمای صوتی خاموش است'
-                  : breathSoundEnabled
-                  ? 'Eyes-Closed Audio Guide: ON'
-                  : 'Audio Guide: OFF'}
-              </Text>
-            </TouchableOpacity>
+                    <View style={{ gap: 4 }}>
+                      <Text rawTone style={{ color: '#FFFFFF', fontSize: 16, fontWeight: '900', textAlign: isRTL ? 'right' : 'left' }}>
+                        {lang === 'fa' ? pat.titleFa : pat.titleEn}
+                      </Text>
+                      <Text rawTone style={{ color: '#C4B5FD', fontSize: 11.5, fontWeight: '700', textAlign: isRTL ? 'right' : 'left' }}>
+                        {lang === 'fa' ? pat.subtitleFa : pat.subtitleEn}
+                      </Text>
+                    </View>
+
+                    <View
+                      style={{
+                        flexDirection: isRTL ? 'row-reverse' : 'row',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        marginTop: 14,
+                      }}
+                    >
+                      <Text rawTone style={{ color: 'rgba(255,255,255,0.72)', fontSize: 11.5, fontWeight: '700' }}>
+                        {lang === 'fa'
+                          ? `${localizeDigits(pat.durationMinutes, 'fa')} دقیقه`
+                          : `${pat.durationMinutes} mins`}
+                      </Text>
+                      <View
+                        style={{
+                          width: 30,
+                          height: 30,
+                          borderRadius: 15,
+                          backgroundColor: 'rgba(255,255,255,0.12)',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <Ionicons name="play" size={14} color="#FFFFFF" />
+                      </View>
+                    </View>
+                  </TouchableOpacity>
+                );
+              })}
+
+              {/* 4th Card: Custom Pattern */}
+              <TouchableOpacity
+                activeOpacity={0.86}
+                onPress={() => setCustomEditorOpen((v) => !v)}
+                style={{
+                  width: '48%',
+                  minHeight: 158,
+                  borderRadius: 26,
+                  padding: 16,
+                  backgroundColor: '#1E1A42',
+                  borderWidth: 1,
+                  borderColor: customEditorOpen ? '#9482FF' : 'rgba(167,139,250,0.2)',
+                  justifyContent: 'space-between',
+                }}
+              >
+                <View style={{ gap: 4 }}>
+                  <Text rawTone style={{ color: '#FFFFFF', fontSize: 16, fontWeight: '900', textAlign: isRTL ? 'right' : 'left' }}>
+                    {lang === 'fa' ? 'سفارشی' : 'Custom'}
+                  </Text>
+                  <Text rawTone style={{ color: '#C4B5FD', fontSize: 11.5, fontWeight: '700', textAlign: isRTL ? 'right' : 'left' }}>
+                    {lang === 'fa' ? 'الگوی دلخواه خودت را بساز' : 'Set your own pattern'}
+                  </Text>
+                </View>
+
+                <View
+                  style={{
+                    flexDirection: isRTL ? 'row-reverse' : 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    marginTop: 14,
+                  }}
+                >
+                  <Text rawTone style={{ color: 'rgba(255,255,255,0.72)', fontSize: 11.5, fontWeight: '700' }}>
+                    {localizeDigits(customInhale, lang)}-{localizeDigits(customHold, lang)}-{localizeDigits(customExhale, lang)}
+                  </Text>
+                  <View
+                    style={{
+                      width: 30,
+                      height: 30,
+                      borderRadius: 15,
+                      backgroundColor: 'rgba(255,255,255,0.12)',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <Ionicons name="options-outline" size={15} color="#FFFFFF" />
+                  </View>
+                </View>
+              </TouchableOpacity>
+            </View>
+
+            {/* Expandable Custom Pattern Builder */}
+            {customEditorOpen ? (
+              <View
+                style={{
+                  borderRadius: 24,
+                  padding: 16,
+                  backgroundColor: '#1B173D',
+                  borderWidth: 1,
+                  borderColor: 'rgba(148,130,255,0.35)',
+                  gap: 12,
+                }}
+              >
+                {[
+                  { label: lang === 'fa' ? 'دم (ثانیه)' : 'Inhale (s)', val: customInhale, set: setCustomInhale, min: 2, max: 10 },
+                  { label: lang === 'fa' ? 'نگه داشتن (ثانیه)' : 'Hold (s)', val: customHold, set: setCustomHold, min: 0, max: 10 },
+                  { label: lang === 'fa' ? 'بازدم (ثانیه)' : 'Exhale (s)', val: customExhale, set: setCustomExhale, min: 2, max: 12 },
+                  { label: lang === 'fa' ? 'مدت جلسه (دقیقه)' : 'Duration (min)', val: customMins, set: setCustomMins, min: 1, max: 15 },
+                ].map((row) => (
+                  <View
+                    key={row.label}
+                    style={{
+                      flexDirection: isRTL ? 'row-reverse' : 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                    }}
+                  >
+                    <Text rawTone style={{ color: '#E9D5FF', fontSize: 13, fontWeight: '800' }}>{row.label}</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                      <TouchableOpacity
+                        onPress={() => row.set((v) => Math.max(row.min, v - 1))}
+                        style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' }}
+                      >
+                        <Ionicons name="remove" size={16} color="#FFFFFF" />
+                      </TouchableOpacity>
+                      <Text rawTone style={{ color: '#FFFFFF', fontSize: 15, fontWeight: '900', minWidth: 26, textAlign: 'center' }}>
+                        {localizeDigits(row.val, lang)}
+                      </Text>
+                      <TouchableOpacity
+                        onPress={() => row.set((v) => Math.min(row.max, v + 1))}
+                        style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' }}
+                      >
+                        <Ionicons name="add" size={16} color="#FFFFFF" />
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                ))}
+                <TouchableOpacity
+                  onPress={() => {
+                    setSelectedPattern({
+                      id: 'custom',
+                      titleFa: 'الگوی سفارشی',
+                      titleEn: 'Custom Pattern',
+                      subtitleFa: `${customInhale}-${customHold}-${customExhale}`,
+                      subtitleEn: `${customInhale}-${customHold}-${customExhale}`,
+                      inhaleSec: customInhale,
+                      holdFullSec: customHold,
+                      exhaleSec: customExhale,
+                      holdEmptySec: 0,
+                      durationMinutes: customMins,
+                    });
+                    setStudioOpen(true);
+                  }}
+                  style={{
+                    marginTop: 4,
+                    paddingVertical: 13,
+                    borderRadius: 999,
+                    backgroundColor: '#8B7CFF',
+                    alignItems: 'center',
+                  }}
+                >
+                  <Text rawTone style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '900' }}>
+                    {lang === 'fa' ? 'شروع تمرین سفارشی' : 'Start Custom Session'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            ) : null}
+
+            <BreathingStudioModal
+              visible={studioOpen}
+              pattern={selectedPattern}
+              lang={lang}
+              isRTL={isRTL}
+              onClose={() => setStudioOpen(false)}
+            />
           </View>
         ) : null}
+
       </ScrollView>
     </View>
   );

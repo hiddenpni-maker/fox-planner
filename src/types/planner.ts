@@ -1,6 +1,7 @@
 export type LanguageCode = 'fa' | 'en';
 export type TextToneId = 'standard' | 'roast';
 export type ThemePresetId =
+  | 'cosmicCalm'
   | 'midnightSage'
   | 'warmPaper'
   | 'forestFox'
