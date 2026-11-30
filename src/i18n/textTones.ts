@@ -482,7 +482,7 @@ const ROAST_PATTERN_RULES: TonePatternRule[] = [
   { regex: /^([۰-۹0-9]+) ساعت$/, replace: (_m, hrs) => `${hrs} ساعت کار مفید` },
   { regex: /^([۰-۹0-9]+) ساعت و ([۰-۹0-9]+) د$/, replace: (_m, hrs, mins) => `${hrs} ساعت و ${mins} دقیقه؛ حساب‌وکتابش با منه!` },
   // 02_onboarding_tour_pni
-  { regex: /^بعدی \(([^)؛]+)\)$/, replace: (_m, step) => `بعدی (${step})؛ این‌قدر کشش نده، شروع کن!` },
+  { regex: /^بعدی \(([^)؛]+)\)$/, replace: (_m, step) => `بعدی (${step}) • بجنب!` },
   // 04_planner_and_timeline
   { regex: /^مرور \(\+([^)؛]+) روز\): ([^؛]+)$/, replace: (_m, d, title) => `مرور (+${d} روز): ${title}؛ بهونه رو بذار کنار و انجامش بده!` },
   { regex: /^حس امروز: ([^؛]+) \(([^)؛]+)\/۵\)$/, replace: (_m, lbl, sc) => `حس امروز: ${lbl} (${sc}/۵)؛ این‌قدر کشش نده، شروع کن!` },

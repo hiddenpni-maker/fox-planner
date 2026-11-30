@@ -7,6 +7,7 @@ import { BREATHING_PATTERNS, BreathingStudioModal, type BreathingPatternConfig }
 import { FoxMascot } from '../components/FoxMascot';
 import { SectionHelpButton } from '../components/SectionHelpButton';
 import { DAILY_HEALTH_HABITS, WELLNESS_GUIDES } from '../data/wellnessGuides';
+import { useResponsiveLayout } from '../hooks/useResponsiveLayout';
 import { localizeDigits } from '../i18n/translations';
 import { useFoxStore, type WellnessSectionKey } from '../store/FoxStoreContext';
 import type { WellnessCategory } from '../types/planner';
@@ -27,6 +28,7 @@ export function WellnessScreen() {
     toggleDailyHabit,
   } = useFoxStore();
 
+  const { isWide } = useResponsiveLayout();
   const lang = state.language;
   const todayKey = toDateKey();
 
@@ -398,8 +400,8 @@ export function WellnessScreen() {
                       setStudioOpen(true);
                     }}
                     style={{
-                      width: '48%',
-                      minHeight: 158,
+                      width: isWide ? '23.5%' : '48%',
+                      minHeight: 154,
                       borderRadius: 26,
                       padding: 16,
                       backgroundColor: '#231E4F',
@@ -471,8 +473,8 @@ export function WellnessScreen() {
                 activeOpacity={0.86}
                 onPress={() => setCustomEditorOpen((v) => !v)}
                 style={{
-                  width: '48%',
-                  minHeight: 158,
+                  width: isWide ? '23.5%' : '48%',
+                  minHeight: 154,
                   borderRadius: 26,
                   padding: 16,
                   backgroundColor: '#1E1A42',

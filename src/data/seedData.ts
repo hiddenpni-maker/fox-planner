@@ -20,7 +20,7 @@ export function buildSeedState(): FoxPlannerState {
     version: 2,
     language: 'fa',
     textTone: 'standard',
-    theme: 'midnightSage',
+    theme: 'cosmicCalm',
     fontFamilyPreset: 'ibmPlex',
     fontScalePreset: 'md',
     soundStyle: 'crystal_kalimba',

@@ -368,7 +368,7 @@ export function OnboardingModal() {
                 </Text>
               </TouchableOpacity>
             ) : (
-              <View style={{ width: 52 }} />
+              <View style={{ width: 8 }} />
             )}
 
             <View style={styles.dotsRow}>
@@ -388,9 +388,9 @@ export function OnboardingModal() {
 
             <TouchableOpacity
               onPress={() => (isLast ? handleFinish() : setStepIdx((i) => i + 1))}
-              style={[styles.nextBtn, { backgroundColor: step.accent }]}
+              style={[styles.nextBtn, { backgroundColor: step.accent, maxWidth: "100%", flexShrink: 1 }]}
             >
-              <Text style={{ color: '#FFFFFF', fontSize: 12.5, fontWeight: '900' }}>
+              <Text numberOfLines={1} ellipsizeMode="tail" style={{ color: "#FFFFFF", fontSize: 12, fontWeight: "900", flexShrink: 1 }}>
                 {isLast
                   ? lang === 'fa'
                     ? 'شروع کنیم!'

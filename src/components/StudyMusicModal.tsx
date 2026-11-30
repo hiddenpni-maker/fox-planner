@@ -13,7 +13,6 @@ import { useFoxStore } from '../store/FoxStoreContext';
 import { stopAmbientSound } from '../utils/ambientAudio';
 import {
   createCustomStreamTrack,
-  CURATED_STUDY_TRACKS,
   fetchFreeStudyStations,
   loadCustomStudyTracks,
   pickLocalAudioTrack,
@@ -35,10 +34,9 @@ interface StudyMusicModalProps {
 }
 
 const CATEGORIES: Array<{ id: StudyMusicCategory; icon: string; fa: string; en: string }> = [
-  { id: 'curated', icon: 'sparkles-outline', fa: 'پیشنهادی پنی', en: 'Curated' },
   { id: 'lofi', icon: 'headset-outline', fa: 'Lo-Fi و مطالعه', en: 'Lo-Fi' },
-  { id: 'piano', icon: 'musical-notes-outline', fa: 'پیانو و کلاسیک', en: 'Piano' },
-  { id: 'ambient', icon: 'planet-outline', fa: 'طبیعت و مدیتیشن', en: 'Ambient' },
+  { id: 'chill', icon: 'planet-outline', fa: 'چیل و امبینت', en: 'Chill & Ambient' },
+  { id: 'classical', icon: 'musical-notes-outline', fa: 'کلاسیک و بی‌کلام', en: 'Classical' },
   { id: 'custom', icon: 'folder-open-outline', fa: 'آهنگ‌های من', en: 'My Music' },
 ];
 
@@ -53,15 +51,15 @@ export function StudyMusicModal({
   const { isWide } = useResponsiveLayout();
   const lang = state.language;
 
-  const [category, setCategory] = useState<StudyMusicCategory>('curated');
-  const [onlineCache, setOnlineCache] = useState<Partial<Record<'lofi' | 'piano' | 'ambient', StudyMusicTrack[]>>>({});
+  const [category, setCategory] = useState<StudyMusicCategory>('lofi');
+  const [onlineCache, setOnlineCache] = useState<Partial<Record<'lofi' | 'classical' | 'chill', StudyMusicTrack[]>>>({});
   const [loadingList, setLoadingList] = useState(false);
   const [customTracks, setCustomTracks] = useState<StudyMusicTrack[]>([]);
   const [playingLoadingId, setPlayingLoadingId] = useState<string | null>(null);
+  const [failedIds, setFailedIds] = useState<Record<string, boolean>>({});
   const [errorMsg, setErrorMsg] = useState('');
   const [volumeLevel, setVolumeLevel] = useState<'low' | 'mid' | 'high'>('mid');
 
-  // Custom URL inline form
   const [urlFormOpen, setUrlFormOpen] = useState(false);
   const [customTitle, setCustomTitle] = useState('');
   const [customUrl, setCustomUrl] = useState('');
@@ -72,8 +70,7 @@ export function StudyMusicModal({
   }, [visible]);
 
   useEffect(() => {
-    if (!visible) return;
-    if (category === 'curated' || category === 'custom') return;
+    if (!visible || category === 'custom') return;
     if (onlineCache[category]?.length) return;
 
     let cancelled = false;
@@ -86,8 +83,8 @@ export function StudyMusicModal({
       if (list.length === 0) {
         setErrorMsg(
           lang === 'fa'
-            ? 'ایستگاه‌های آنلاین دریافت نشدند؛ اینترنت را چک کن یا از تب «پیشنهادی پنی» استفاده کن.'
-            : 'Could not load online stations. Check internet or try Curated.'
+            ? 'لیست ایستگاه‌های آنلاین دریافت نشد؛ اتصال اینترنت را بررسی کن یا از «آهنگ‌های من» استفاده کن.'
+            : 'Could not load online stations. Check internet or use My Music.'
         );
       }
     });
@@ -97,11 +94,7 @@ export function StudyMusicModal({
   }, [visible, category, onlineCache, lang]);
 
   const displayedTracks: StudyMusicTrack[] =
-    category === 'curated'
-      ? CURATED_STUDY_TRACKS
-      : category === 'custom'
-      ? customTracks
-      : onlineCache[category] ?? [];
+    category === 'custom' ? customTracks : onlineCache[category] ?? [];
 
   const handleTogglePlay = async (track: StudyMusicTrack) => {
     setErrorMsg('');
@@ -111,7 +104,6 @@ export function StudyMusicModal({
       return;
     }
 
-    // Stop offline ambient noise so audio streams never overlap
     stopAmbientSound();
     onStopAmbient();
 
@@ -120,10 +112,19 @@ export function StudyMusicModal({
     setPlayingLoadingId(null);
 
     if (res.ok) {
+      setFailedIds((prev) => ({ ...prev, [track.id]: false }));
       onActiveTrackChange(track);
     } else {
+      setFailedIds((prev) => ({ ...prev, [track.id]: true }));
       onActiveTrackChange(null);
       setErrorMsg(res.error);
+    }
+  };
+
+  const handlePlayNextWorking = async () => {
+    const candidates = displayedTracks.filter((t) => !failedIds[t.id] && t.id !== activeTrack?.id);
+    if (candidates.length > 0) {
+      await handleTogglePlay(candidates[0]);
     }
   };
 
@@ -199,7 +200,7 @@ export function StudyMusicModal({
                   {lang === 'fa' ? 'موسیقی مطالعه و تمرکز (رایگان)' : 'Study & Focus Music Library'}
                 </Text>
                 <Text rawTone style={{ color: theme.textMuted, fontSize: 11.5, textAlign: isRTL ? 'right' : 'left' }}>
-                  {lang === 'fa' ? 'پخش آنلاین رایگان (SomaFM & Radio Browser) + آهنگ‌های شخصی' : 'Free online focus streams + your local music'}
+                  {lang === 'fa' ? 'پخش آنلاین رایگان Lo-Fi و کلاسیک + افزودن آهنگ‌های شخصی' : 'Free online Lo-Fi & Classical + your local tracks'}
                 </Text>
               </View>
             </View>
@@ -233,7 +234,6 @@ export function StudyMusicModal({
                 </Text>
               </View>
 
-              {/* Volume quick steps */}
               <View style={{ flexDirection: 'row', gap: 4 }}>
                 {(['low', 'mid', 'high'] as const).map((lvl) => (
                   <TouchableOpacity
@@ -272,15 +272,8 @@ export function StudyMusicModal({
             </View>
           ) : null}
 
-          {/* Category Tabs */}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={[
-              styles.catRow,
-              { flexDirection: isRTL ? 'row-reverse' : 'row' },
-            ]}
-          >
+          {/* Wrapped Category Tabs — all 4 tabs visible at once! */}
+          <View style={[styles.catWrap, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
             {CATEGORIES.map((cat) => {
               const active = category === cat.id;
               return (
@@ -303,20 +296,41 @@ export function StudyMusicModal({
                 </TouchableOpacity>
               );
             })}
-          </ScrollView>
+          </View>
 
-          {/* Error Banner */}
+          {/* Error Banner with 1-tap Next Station */}
           {errorMsg ? (
-            <View style={{ marginHorizontal: 14, marginBottom: 8, padding: 10, borderRadius: 12, backgroundColor: theme.dangerSoft }}>
-              <Text rawTone style={{ color: theme.danger, fontSize: 12, fontWeight: '700', textAlign: isRTL ? 'right' : 'left' }}>
+            <View
+              style={{
+                marginHorizontal: 14,
+                marginBottom: 8,
+                padding: 10,
+                borderRadius: 14,
+                backgroundColor: theme.dangerSoft,
+                flexDirection: isRTL ? 'row-reverse' : 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+              }}
+            >
+              <Text rawTone style={{ color: theme.danger, fontSize: 12, fontWeight: '700', flex: 1, textAlign: isRTL ? 'right' : 'left' }}>
                 {errorMsg}
               </Text>
+              {displayedTracks.length > 1 ? (
+                <TouchableOpacity
+                  onPress={() => void handlePlayNextWorking()}
+                  style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: theme.primary }}
+                >
+                  <Text rawTone style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>
+                    {lang === 'fa' ? 'ایستگاه بعدی' : 'Try Next'}
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
             </View>
           ) : null}
 
           {/* Track List */}
           <ScrollView contentContainerStyle={styles.listContent} showsVerticalScrollIndicator={false}>
-            {/* Custom Music Upload Controls */}
             {category === 'custom' ? (
               <View style={{ gap: 10, marginBottom: 6 }}>
                 <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', gap: 8 }}>
@@ -384,7 +398,7 @@ export function StudyMusicModal({
               <View style={{ paddingVertical: 40, alignItems: 'center', gap: 10 }}>
                 <ActivityIndicator size="large" color={theme.primary} />
                 <Text rawTone style={{ color: theme.textMuted, fontSize: 12.5, fontWeight: '700' }}>
-                  {lang === 'fa' ? 'در حال دریافت لیست ایستگاه‌های رایگان...' : 'Loading free study stations...'}
+                  {lang === 'fa' ? 'در حال دریافت ایستگاه‌های رایگان...' : 'Loading free study stations...'}
                 </Text>
               </View>
             ) : displayedTracks.length === 0 ? (
@@ -404,6 +418,7 @@ export function StudyMusicModal({
               displayedTracks.map((track) => {
                 const isPlaying = activeTrack?.id === track.id;
                 const isBusy = playingLoadingId === track.id;
+                const isFailed = Boolean(failedIds[track.id]);
                 return (
                   <TouchableOpacity
                     key={track.id}
@@ -413,7 +428,8 @@ export function StudyMusicModal({
                       styles.trackRow,
                       {
                         backgroundColor: isPlaying ? theme.primarySoft : theme.surface,
-                        borderColor: isPlaying ? theme.primary : theme.border,
+                        borderColor: isPlaying ? theme.primary : isFailed ? `${theme.danger}55` : theme.border,
+                        opacity: isFailed ? 0.6 : 1,
                         flexDirection: isRTL ? 'row-reverse' : 'row',
                       },
                     ]}
@@ -452,13 +468,19 @@ export function StudyMusicModal({
                         rawTone
                         numberOfLines={1}
                         style={{
-                          color: theme.textMuted,
+                          color: isFailed ? theme.danger : theme.textMuted,
                           fontSize: 11.5,
                           marginTop: 2,
                           textAlign: isRTL ? 'right' : 'left',
                         }}
                       >
-                        {lang === 'fa' ? track.subtitleFa : track.subtitleEn}
+                        {isFailed
+                          ? lang === 'fa'
+                            ? 'در دسترس نبود • ایستگاه دیگری بزن'
+                            : 'Unavailable • try another'
+                          : lang === 'fa'
+                          ? track.subtitleFa
+                          : track.subtitleEn}
                       </Text>
                     </View>
 
@@ -541,7 +563,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
   },
-  catRow: {
+  catWrap: {
+    flexWrap: 'wrap',
     paddingHorizontal: 14,
     paddingVertical: 10,
     gap: 8,

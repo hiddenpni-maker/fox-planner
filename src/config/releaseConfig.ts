@@ -12,7 +12,7 @@ export interface GitHubReleaseConfig {
 }
 
 export const RELEASE_CONFIG: GitHubReleaseConfig = {
-  appVersion: '2.3.1',
+  appVersion: '2.4.1',
   versionCode: 2,
   githubOwner: 'hiddenpni-maker',
   githubRepo: 'fox-planner',

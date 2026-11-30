@@ -6,7 +6,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { sanitizeFileName } from './security';
 import { isSafeHttpsUrl } from './updater';
 
-export type StudyMusicCategory = 'curated' | 'lofi' | 'piano' | 'ambient' | 'custom';
+export type StudyMusicCategory = 'lofi' | 'classical' | 'chill' | 'custom';
 
 export interface StudyMusicTrack {
   id: string;
@@ -15,88 +15,11 @@ export interface StudyMusicTrack {
   subtitleEn: string;
   url: string;
   category: StudyMusicCategory;
-  source: 'somafm' | 'radiobrowser' | 'local' | 'custom_url';
+  source: 'radiobrowser' | 'local' | 'custom_url';
   isLiveStream: boolean;
 }
 
 const CUSTOM_TRACKS_STORAGE_KEY = 'fox_custom_study_tracks_v1';
-
-/**
- * Curated, 100% free, ad-free, listener-supported SomaFM direct HTTPS MP3 study streams.
- * Reliable globally on both Web (HTML5 Audio) and Android/iOS (expo-audio).
- */
-export const CURATED_STUDY_TRACKS: StudyMusicTrack[] = [
-  {
-    id: 'somafm-groovesalad',
-    title: 'Groove Salad',
-    subtitleFa: 'چیل‌اوت و الکترونیک نرم برای تمرکز روزانه',
-    subtitleEn: 'Ambient & downtempo chill beats for daily focus',
-    url: 'https://ice2.somafm.com/groovesalad-128-mp3',
-    category: 'curated',
-    source: 'somafm',
-    isLiveStream: true,
-  },
-  {
-    id: 'somafm-dronezone',
-    title: 'Drone Zone',
-    subtitleFa: 'امبینت عمیق و بی‌کلام برای مطالعه سنگین',
-    subtitleEn: 'Deep atmospheric space ambient with minimal beats',
-    url: 'https://ice2.somafm.com/dronezone-128-mp3',
-    category: 'curated',
-    source: 'somafm',
-    isLiveStream: true,
-  },
-  {
-    id: 'somafm-deepspaceone',
-    title: 'Deep Space One',
-    subtitleFa: 'فضای کیهانی آرام بدون کلام (مناسب تمرکز عمیق)',
-    subtitleEn: 'Deep space electronic ambient for deep work',
-    url: 'https://ice2.somafm.com/deepspaceone-128-mp3',
-    category: 'curated',
-    source: 'somafm',
-    isLiveStream: true,
-  },
-  {
-    id: 'somafm-fluid',
-    title: 'Fluid Instrumental',
-    subtitleFa: 'ریتم‌های لو-فای و بی‌کلام مدرن',
-    subtitleEn: 'Instrumental hip-hop, future soul & liquid beats',
-    url: 'https://ice2.somafm.com/fluid-128-mp3',
-    category: 'curated',
-    source: 'somafm',
-    isLiveStream: true,
-  },
-  {
-    id: 'somafm-spacestation',
-    title: 'Space Station Soma',
-    subtitleFa: 'ریتم متعادل برای حل تمرین و کدنویسی',
-    subtitleEn: 'Mid-tempo electronic beats for coding & problem solving',
-    url: 'https://ice2.somafm.com/spacestation-128-mp3',
-    category: 'curated',
-    source: 'somafm',
-    isLiveStream: true,
-  },
-  {
-    id: 'somafm-gsclassic',
-    title: 'Groove Salad Classic',
-    subtitleFa: 'مجموعه چیل کلاسیک آرامش‌بخش',
-    subtitleEn: 'Classic early-2000s chilled ambient grooves',
-    url: 'https://ice2.somafm.com/gsclassic-128-mp3',
-    category: 'curated',
-    source: 'somafm',
-    isLiveStream: true,
-  },
-  {
-    id: 'somafm-lush',
-    title: 'Lush Mellow',
-    subtitleFa: 'ملودی‌های لطیف و آرام برای استراحت بین پومودورو',
-    subtitleEn: 'Soft, dreamy mellow melodies for gentle study',
-    url: 'https://ice2.somafm.com/lush-128-mp3',
-    category: 'curated',
-    source: 'somafm',
-    isLiveStream: true,
-  },
-];
 
 interface RadioBrowserStation {
   stationuuid?: string;
@@ -112,53 +35,65 @@ interface RadioBrowserStation {
 const RADIO_BROWSER_SERVERS = [
   'https://de1.api.radio-browser.info',
   'https://fr1.api.radio-browser.info',
+  'https://nl1.api.radio-browser.info',
 ];
 
-const CATEGORY_TAG_MAP: Record<'lofi' | 'piano' | 'ambient', string> = {
+const CATEGORY_TAG_MAP: Record<'lofi' | 'classical' | 'chill', string> = {
   lofi: 'lofi',
-  piano: 'piano',
-  ambient: 'ambient',
+  classical: 'classical',
+  chill: 'chillout',
 };
 
+const BLOCKED_KEYWORDS = ['somafm', 'amapiano', 'christmas', 'xmas', 'news', 'talk', 'sport'];
+
 /**
- * Fetches live, free, public-domain online study radio stations from Radio Browser API
- * (no API key required, filtered strictly to working HTTPS MP3/AAC streams).
+ * Fetches live, free, high-uptime European/Global HTTPS study streams from Radio Browser API.
+ * Strictly filters out blocked/non-study/duplicate stations so playback works reliably.
  */
 export async function fetchFreeStudyStations(
-  category: 'lofi' | 'piano' | 'ambient'
+  category: 'lofi' | 'classical' | 'chill'
 ): Promise<StudyMusicTrack[]> {
   const tag = CATEGORY_TAG_MAP[category];
   for (const host of RADIO_BROWSER_SERVERS) {
     try {
-      const url = `${host}/json/stations/search?tag=${encodeURIComponent(tag)}&hidebroken=true&order=votes&reverse=true&limit=24`;
+      const url = `${host}/json/stations/search?tag=${encodeURIComponent(tag)}&hidebroken=true&order=votes&reverse=true&limit=45`;
       const res = await fetch(url, { headers: { Accept: 'application/json' } });
       if (!res.ok) continue;
       const rows = (await res.json()) as RadioBrowserStation[];
       const seenUrls = new Set<string>();
+      const seenNames = new Set<string>();
       const tracks: StudyMusicTrack[] = [];
 
       for (const st of rows) {
         const streamUrl = (st.url_resolved ?? '').trim();
         const codec = (st.codec ?? '').toUpperCase();
-        if (!streamUrl.startsWith('https://')) continue;
-        if (st.lastcheckok === 0) continue;
-        if (codec && !['MP3', 'AAC', 'AAC+', 'OGG'].includes(codec)) continue;
-        if (seenUrls.has(streamUrl)) continue;
-        seenUrls.add(streamUrl);
+        const rawName = (st.name ?? '').trim();
+        const lowerCombined = `${rawName} ${streamUrl} ${st.tags ?? ''}`.toLowerCase();
 
-        const cleanName = (st.name ?? 'Study Radio').trim().slice(0, 52);
+        if (!rawName || !streamUrl.startsWith('https://')) continue;
+        if (st.lastcheckok === 0) continue;
+        if (codec && !['MP3', 'AAC', 'AAC+'].includes(codec)) continue;
+        if (BLOCKED_KEYWORDS.some((bad) => lowerCombined.includes(bad))) continue;
+
+        const normName = rawName.toLowerCase().replace(/\s+/g, ' ');
+        if (seenUrls.has(streamUrl) || seenNames.has(normName)) continue;
+        seenUrls.add(streamUrl);
+        seenNames.add(normName);
+
+        const cleanName = rawName.slice(0, 48);
         const bitrateLabel = st.bitrate ? `${st.bitrate} kbps` : 'Live';
+        const country = st.country ? `${st.country} • ` : '';
         tracks.push({
           id: `rb-${st.stationuuid || tracks.length}`,
-          title: cleanName || 'Focus Radio',
-          subtitleFa: `${st.country ? `${st.country} • ` : ''}${codec || 'MP3'} • ${bitrateLabel}`,
-          subtitleEn: `${st.country ? `${st.country} • ` : ''}${codec || 'MP3'} • ${bitrateLabel}`,
+          title: cleanName,
+          subtitleFa: `${country}${codec || 'MP3'} • ${bitrateLabel}`,
+          subtitleEn: `${country}${codec || 'MP3'} • ${bitrateLabel}`,
           url: streamUrl,
           category,
           source: 'radiobrowser',
           isLiveStream: true,
         });
-        if (tracks.length >= 16) break;
+        if (tracks.length >= 18) break;
       }
 
       if (tracks.length > 0) return tracks;
@@ -318,17 +253,22 @@ export async function playStudyTrack(track: StudyMusicTrack): Promise<{ ok: true
       const AudioCtor = (globalThis as unknown as { Audio?: new (src: string) => WebAudioElement }).Audio;
       if (!AudioCtor) {
         currentTrack = null;
-        return { ok: false, error: 'Browser audio unavailable' };
+        return { ok: false, error: 'پخش صدا در این مرورگر پشتیبانی نمی‌شود.' };
       }
       const el = new AudioCtor(track.url);
       el.volume = currentVolume;
       el.loop = !track.isLiveStream;
       webAudio = el;
-      await el.play();
+
+      // Fast 6.5s timeout so unreachable streams fail cleanly instead of hanging
+      await Promise.race([
+        el.play(),
+        new Promise<never>((_resolve, reject) => setTimeout(() => reject(new Error('timeout')), 6500)),
+      ]);
       return { ok: true };
     } catch {
       stopStudyTrack();
-      return { ok: false, error: 'پخش این ایستگاه/فایل انجام نشد. اینترنت یا ایستگاه دیگری را امتحان کن.' };
+      return { ok: false, error: 'این ایستگاه الان پاسخ نداد؛ ایستگاه بعدی را امتحان کن.' };
     }
   }
 

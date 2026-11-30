@@ -401,10 +401,10 @@ function FoxPlannerShell() {
               },
             ]}
           >
-            <View style={[styles.topLeftGroup, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-              <View style={[styles.brandCluster, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+            <View style={[styles.topLeftGroup, { flexDirection: isRTL ? 'row-reverse' : 'row', flex: 1, minWidth: 0 }]}>
+              <View style={[styles.brandCluster, { flexDirection: isRTL ? 'row-reverse' : 'row', flexShrink: 1, minWidth: 0 }]}>
                 <FoxMascot mood="study" size={28} theme={theme} level={foxRank.tier} />
-                <Text style={[styles.brandTitle, { color: theme.text }]}>{strings.appName}</Text>
+                <Text numberOfLines={1} ellipsizeMode="tail" style={[styles.brandTitle, { color: theme.text, flexShrink: 1 }]}>{strings.appName}</Text>
               </View>
 
               {pomodoro.isRunning && activeTab !== 'pomodoro' ? (
@@ -480,6 +480,9 @@ function FoxPlannerShell() {
                       />
                     </View>
                     <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.72}
                       style={[
                         styles.tabLabel,
                         { color: active ? theme.primary : theme.textMuted, fontWeight: active ? '800' : '600' },
@@ -707,5 +710,5 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 14,
   },
-  tabLabel: { fontSize: 10.5 },
+  tabLabel: { fontSize: 10, maxWidth: '100%' },
 });
