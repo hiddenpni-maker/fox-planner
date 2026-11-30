@@ -2,6 +2,21 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFonts } from 'expo-font';
 import {
+  IBMPlexSansArabic_400Regular,
+  IBMPlexSansArabic_500Medium,
+  IBMPlexSansArabic_700Bold,
+} from '@expo-google-fonts/ibm-plex-sans-arabic';
+import {
+  Rubik_400Regular,
+  Rubik_500Medium,
+  Rubik_700Bold,
+} from '@expo-google-fonts/rubik';
+import {
+  NotoSansArabic_400Regular,
+  NotoSansArabic_500Medium,
+  NotoSansArabic_700Bold,
+} from '@expo-google-fonts/noto-sans-arabic';
+import {
   Vazirmatn_400Regular,
   Vazirmatn_500Medium,
   Vazirmatn_700Bold,
@@ -21,9 +36,11 @@ import {
 } from '@expo-google-fonts/readex-pro';
 import type { CelebrationBannerData } from '../components/FoxCelebrationToast';
 import { buildSeedState } from '../data/seedData';
+import { applyTextToneDeep } from '../i18n/textTones';
 import { STRINGS } from '../i18n/translations';
 import { getTheme, type FoxTheme } from '../theme/tokens';
 import type {
+  AiConfig,
   CalendarEvent,
   FontFamilyPreset,
   FontScalePreset,
@@ -39,12 +56,14 @@ import type {
   Subject,
   TabKey,
   TaskItem,
+  TextToneId,
   ThemePresetId,
 } from '../types/planner';
 import { toDateKey } from '../utils/dateUtils';
-import { cancelDeviceReminder, scheduleDeviceReminder } from '../utils/notifications';
+import { cancelDeviceReminder, scheduleDeviceReminder, triggerWebSystemNotification } from '../utils/notifications';
 import { createPinRecord, parseAndValidateBackup, verifyPinRecord } from '../utils/security';
 import { playCelebrationSound, type SoundCueKind, triggerHaptic } from '../utils/soundEffects';
+import { STREAK_FREEZE_COST } from '../utils/rewards';
 
 const STORAGE_KEY = '@fox_planner_state_v2';
 const LEGACY_STORAGE_KEY = '@fox_planner_state_v1';
@@ -88,6 +107,7 @@ interface FoxStoreContextValue {
   // Preferences & Onboarding
   fontsReady: boolean;
   setLanguage: (lang: LanguageCode) => void;
+  setTextTone: (tone: TextToneId) => void;
   setThemePreset: (preset: ThemePresetId) => void;
   setFontFamilyPreset: (preset: FontFamilyPreset) => void;
   setFontScalePreset: (scale: FontScalePreset) => void;
@@ -130,6 +150,12 @@ interface FoxStoreContextValue {
   incrementDistraction: () => void;
   updatePomodoroSettings: (next: PomodoroSettings) => void;
 
+  // XP Rewards
+  purchaseStreakFreeze: () => boolean;
+  rewardFlashcardSession: (cardsReviewed: number) => void;
+  updateAiConfig: (next: AiConfig) => void;
+  recordFreeAiUsage: (dateKey?: string) => void;
+
   // Wellness & Security
   toggleGuideBookmark: (guideId: string) => void;
   toggleDailyHabit: (habitId: string, dateKey?: string) => void;
@@ -156,6 +182,15 @@ function getPhaseDurationSec(phase: PomodoroPhase, settings: PomodoroSettings): 
 
 export function FoxStoreProvider({ children }: { children: React.ReactNode }) {
   const [fontsLoaded] = useFonts({
+    IBMPlexSansArabic_400Regular,
+    IBMPlexSansArabic_500Medium,
+    IBMPlexSansArabic_700Bold,
+    Rubik_400Regular,
+    Rubik_500Medium,
+    Rubik_700Bold,
+    NotoSansArabic_400Regular,
+    NotoSansArabic_500Medium,
+    NotoSansArabic_700Bold,
     Vazirmatn_400Regular,
     Vazirmatn_500Medium,
     Vazirmatn_700Bold,
@@ -298,6 +333,7 @@ export function FoxStoreProvider({ children }: { children: React.ReactNode }) {
 
         if (matched) {
           setActiveReminderAlert(matched);
+          void triggerWebSystemNotification(matched, state.language);
           playCelebrationSound('reminder', prev.celebrationSoundsEnabled, prev.soundStyle);
         }
         return changed ? { ...prev, reminders: updated } : prev;
@@ -404,6 +440,11 @@ export function FoxStoreProvider({ children }: { children: React.ReactNode }) {
 
   const setLanguage = useCallback((language: LanguageCode) => {
     setState((s) => ({ ...s, language }));
+  }, []);
+
+  const setTextTone = useCallback((textTone: TextToneId) => {
+    void triggerHaptic('light');
+    setState((s) => ({ ...s, textTone }));
   }, []);
 
   const setThemePreset = useCallback((themePreset: ThemePresetId) => {
@@ -832,6 +873,68 @@ export function FoxStoreProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const updateAiConfig = useCallback((next: AiConfig) => {
+    setState((s) => ({ ...s, aiConfig: next }));
+  }, []);
+
+  const recordFreeAiUsage = useCallback((dateKey: string = toDateKey()) => {
+    setState((s) => {
+      const sameDay = s.aiConfig.freeUsageDateKey === dateKey;
+      return {
+        ...s,
+        aiConfig: {
+          ...s.aiConfig,
+          freeUsageDateKey: dateKey,
+          freeUsedToday: (sameDay ? s.aiConfig.freeUsedToday : 0) + 1,
+        },
+      };
+    });
+  }, []);
+
+  const rewardFlashcardSession = useCallback(
+    (cardsReviewed: number) => {
+      if (cardsReviewed <= 0) return;
+      void triggerHaptic('success');
+      triggerReward(
+        'مرور فلش‌کارت کامل شد!',
+        'Flashcard Deck Mastered!',
+        'بازیابی فعال حافظه بلندمدتت را چند برابر قوی‌تر کرد.',
+        'Active recall just locked those key ideas into memory.',
+        20,
+        'levelUp'
+      );
+    },
+    [triggerReward]
+  );
+
+  const purchaseStreakFreeze = useCallback((): boolean => {
+    let bought = false;
+    setState((s) => {
+      if (s.foxPoints < STREAK_FREEZE_COST) return s;
+      bought = true;
+      const lang = s.language;
+      playCelebrationSound('levelUp', s.celebrationSoundsEnabled, s.soundStyle);
+      setCelebration({
+        id: makeId('cel'),
+        title: lang === 'fa' ? 'سپر محافظ استمرار فعال شد' : 'Streak Freeze Unlocked',
+        subtitle:
+          lang === 'fa'
+            ? 'یک سپر محافظ به موجودی تو اضافه شد تا زنجیره‌ات امن بماند!'
+            : 'Added 1 Streak Freeze to protect your study chain!',
+        pointsEarned: 0,
+      });
+      return {
+        ...s,
+        foxPoints: s.foxPoints - STREAK_FREEZE_COST,
+        streakFreezes: (s.streakFreezes ?? 0) + 1,
+      };
+    });
+    if (bought) {
+      void triggerHaptic('success');
+    }
+    return bought;
+  }, []);
+
   const toggleGuideBookmark = useCallback((guideId: string) => {
     void triggerHaptic('light');
     setState((s) => {
@@ -932,7 +1035,10 @@ export function FoxStoreProvider({ children }: { children: React.ReactNode }) {
     if (state.security.pinEnabled) setLocked(true);
   }, [state.security.pinEnabled]);
 
-  const exportBackupJson = useCallback(() => JSON.stringify(state, null, 2), [state]);
+  const exportBackupJson = useCallback(
+    () => JSON.stringify({ ...state, aiConfig: { ...state.aiConfig, userApiKey: '' } }, null, 2),
+    [state]
+  );
 
   const importBackupJson = useCallback((rawJson: string): boolean => {
     const parsed = parseAndValidateBackup(rawJson);
@@ -968,7 +1074,7 @@ export function FoxStoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const theme = useMemo(() => getTheme(state.theme), [state.theme]);
-  const strings = useMemo(() => STRINGS[state.language], [state.language]);
+  const strings = useMemo(() => applyTextToneDeep(STRINGS[state.language], state.textTone ?? 'standard', state.language), [state.language, state.textTone]);
   const isRTL = state.language === 'fa';
 
   const value = useMemo<FoxStoreContextValue>(
@@ -994,6 +1100,7 @@ export function FoxStoreProvider({ children }: { children: React.ReactNode }) {
       activeReminderAlert,
       dismissReminderAlert: () => setActiveReminderAlert(null),
       setLanguage,
+      setTextTone,
       setThemePreset,
       setFontFamilyPreset,
       setFontScalePreset,
@@ -1027,6 +1134,10 @@ export function FoxStoreProvider({ children }: { children: React.ReactNode }) {
       completeCurrentPhase,
       incrementDistraction,
       updatePomodoroSettings,
+      purchaseStreakFreeze,
+      rewardFlashcardSession,
+      updateAiConfig,
+      recordFreeAiUsage,
       toggleGuideBookmark,
       toggleDailyHabit,
       configurePin,
@@ -1053,6 +1164,7 @@ export function FoxStoreProvider({ children }: { children: React.ReactNode }) {
       celebration,
       activeReminderAlert,
       setLanguage,
+      setTextTone,
       setThemePreset,
       setFontFamilyPreset,
       setFontScalePreset,
@@ -1086,6 +1198,10 @@ export function FoxStoreProvider({ children }: { children: React.ReactNode }) {
       completeCurrentPhase,
       incrementDistraction,
       updatePomodoroSettings,
+      purchaseStreakFreeze,
+      rewardFlashcardSession,
+      updateAiConfig,
+      recordFreeAiUsage,
       toggleGuideBookmark,
       toggleDailyHabit,
       configurePin,

@@ -2,7 +2,7 @@
   "expo": {
     "name": "Fox Planner",
     "slug": "fox-planner",
-    "version": "1.0.1",
+    "version": "2.2.6",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -16,7 +16,7 @@
     },
     "android": {
       "package": "com.foxplanner.app",
-      "versionCode": 2,
+      "versionCode": 226,
       "adaptiveIcon": {
         "backgroundColor": "#0E1621",
         "foregroundImage": "./assets/android-icon-foreground.png",

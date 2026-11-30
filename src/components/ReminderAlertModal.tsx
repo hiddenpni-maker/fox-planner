@@ -49,7 +49,7 @@ export function ReminderAlertModal({ reminderOverride, onCloseOverride }: Remind
 
   if (!reminder) return null;
 
-  const copy = buildPlayfulReminderCopy(reminder, lang);
+  const copy = buildPlayfulReminderCopy(reminder, lang, state.textTone ?? 'standard');
   const subject = state.subjects.find((s) => s.id === reminder.subjectId);
   const timeText = localizeDigits(
     `${String(reminder.hour).padStart(2, '0')}:${String(reminder.minute).padStart(2, '0')}`,
@@ -127,6 +127,8 @@ const styles = StyleSheet.create({
     padding: 22,
   },
   card: {
+    width: '100%',
+    maxWidth: 500,
     borderRadius: 28,
     borderWidth: 1.5,
     padding: 22,

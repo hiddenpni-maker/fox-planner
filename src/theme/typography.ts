@@ -20,21 +20,54 @@ export interface FontPresetMeta {
 }
 
 export const FONT_PRESETS: Record<FontFamilyPreset, FontPresetMeta> = {
+  ibmPlex: {
+    id: 'ibmPlex',
+    nameFa: 'آی‌بی‌ام پلکس فارسی (پیشنهادی)',
+    nameEn: 'IBM Plex Arabic (Pro UI)',
+    sampleFa: 'برنامه‌ریزی مدرن و حرفه‌ای با روباه',
+    descFa: 'فونت هندسی، شیک و بسیار نزدیک به حس اپ‌های مدرن ایرانی',
+    descEn: 'Ultra-clean geometric UI typography built for modern apps',
+    regularFamily: 'IBMPlexSansArabic_400Regular',
+    mediumFamily: 'IBMPlexSansArabic_500Medium',
+    boldFamily: 'IBMPlexSansArabic_700Bold',
+  },
   vazirmatn: {
     id: 'vazirmatn',
-    nameFa: 'وزیرمتن (استاندارد و مدرن)',
-    nameEn: 'Vazirmatn (Clean & Modern)',
-    sampleFa: 'برنامه‌ریزی هوشمند با روباه',
-    descFa: 'فونت محبوب، خوانا و استاندارد برای متون طولانی فارسی',
-    descEn: 'Crisp, balanced & ultra-readable Persian UI typography',
+    nameFa: 'وزیرمتن (اصیل و استاندارد)',
+    nameEn: 'Vazirmatn (Classic Persian)',
+    sampleFa: 'خوانایی بی‌نقص برای مطالعه طولانی',
+    descFa: 'محبوب‌ترین فونت آزاد فارسی با تعادل عالی برای مطالعه و جزوه',
+    descEn: 'Beloved open-source Persian font for long reading sessions',
     regularFamily: 'Vazirmatn_400Regular',
     mediumFamily: 'Vazirmatn_500Medium',
     boldFamily: 'Vazirmatn_800ExtraBold',
   },
+  rubik: {
+    id: 'rubik',
+    nameFa: 'روبیک (نرم و امروزی)',
+    nameEn: 'Rubik (Modern Rounded)',
+    sampleFa: 'انرژی مثبت و طراحی امروزی',
+    descFa: 'گوشه‌های کمی گرد و ظاهر جوان‌پسند مشابه اپ‌های فین‌تک',
+    descEn: 'Slightly rounded modern geometric sans with friendly polish',
+    regularFamily: 'Rubik_400Regular',
+    mediumFamily: 'Rubik_500Medium',
+    boldFamily: 'Rubik_700Bold',
+  },
+  noto: {
+    id: 'noto',
+    nameFa: 'نوتو سنس (شفاف و رسمی)',
+    nameEn: 'Noto Sans Arabic (Clean)',
+    sampleFa: 'نظم، شفافیت و دقت در یادداشت‌ها',
+    descFa: 'فونت استاندارد گوگل با خوانایی بالا در سایزهای کوچک',
+    descEn: 'Google standard sans with sharp legibility at every size',
+    regularFamily: 'NotoSansArabic_400Regular',
+    mediumFamily: 'NotoSansArabic_500Medium',
+    boldFamily: 'NotoSansArabic_700Bold',
+  },
   baloo: {
     id: 'baloo',
     nameFa: 'بالو (گرد و بامزه)',
-    nameEn: 'Baloo Bhaijaan (Rounded)',
+    nameEn: 'Baloo Bhaijaan (Playful)',
     sampleFa: 'حس خوب و روباهی امروز',
     descFa: 'حروف نرم، گرد و صمیمی متناسب با حال‌وهوای روباه',
     descEn: 'Friendly rounded strokes full of warmth and charm',
@@ -44,11 +77,11 @@ export const FONT_PRESETS: Record<FontFamilyPreset, FontPresetMeta> = {
   },
   readex: {
     id: 'readex',
-    nameFa: 'ریدکس پرو (هندسی و شیک)',
-    nameEn: 'Readex Pro (Geometric)',
+    nameFa: 'ریدکس پرو (کلاسیک)',
+    nameEn: 'Readex Pro',
     sampleFa: 'تمرکز عمیق و آرامش ذهن',
-    descFa: 'فونت مدرن و منظم برای مطالعه و یادداشت‌برداری',
-    descEn: 'Sleek geometric balance built for focus and notes',
+    descFa: 'فونت کشیده و منظم برای علاقه‌مندان به سبک کلاسیک',
+    descEn: 'Clean structured typeface for reading',
     regularFamily: 'ReadexPro_400Regular',
     mediumFamily: 'ReadexPro_500Medium',
     boldFamily: 'ReadexPro_700Bold',
@@ -92,7 +125,7 @@ export function resolveFontFamilyForWeight(
   preset: FontFamilyPreset,
   weight?: string | number
 ): string | undefined {
-  const meta = FONT_PRESETS[preset] ?? FONT_PRESETS.vazirmatn;
+  const meta = FONT_PRESETS[preset] ?? FONT_PRESETS.ibmPlex;
   if (meta.id === 'system') return undefined;
   const w = String(weight ?? '400');
   if (w === 'bold' || w === '700' || w === '800' || w === '900') {

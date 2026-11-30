@@ -3,7 +3,10 @@ import { createHash, randomBytes } from 'node:crypto';
 import test from 'node:test';
 import {
   buildDailySeries,
+  buildHourlyDistribution,
   buildSubjectBreakdown,
+  buildTimeOfDayProfile,
+  buildWeekdayDistribution,
   computeProgressSnapshot,
   computeStudyStreak,
 } from '../utils/analytics';
@@ -19,7 +22,9 @@ import {
 import { buildSeedState } from '../data/seedData';
 import { getTheme, THEME_PRESETS } from '../theme/tokens';
 import { buildScaledTextStyle, FONT_PRESETS, FONT_SCALE_PRESETS } from '../theme/typography';
-import type { StudySession, Subject, TaskItem } from '../types/planner';
+import type { NoteItem, StudySession, Subject, TaskItem } from '../types/planner';
+import { extractFlashcardsFromNotes, parseTimeLabelToMinutes } from '../utils/flashcards';
+import { buildGeminiModelCandidates, buildPniStudyContext, FREE_DAILY_AI_LIMIT, getAiQuotaStatus } from '../utils/pniAi';
 import {
   buildJalaliMonthGrid,
   dateKeyToJalali,
@@ -27,7 +32,15 @@ import {
   jalaliToDateKey,
   jalaliToGregorian,
 } from '../utils/jalaliCalendar';
+import { applyTextTone, applyTextToneDeep } from '../i18n/textTones';
 import { buildPlayfulReminderCopy } from '../utils/reminderCopy';
+import {
+  buildSpacedRepetitionDates,
+  evaluateBadges,
+  getFoxRank,
+  getMoodPomodoroRecommendation,
+  STREAK_FREEZE_COST,
+} from '../utils/rewards';
 import {
   checkForGitHubUpdate,
   compareSemver,
@@ -205,7 +218,7 @@ test('reminderCopy formats playful, motivating, and calm reminder alerts cleanly
 });
 
 test('typography scales font sizes and binds Persian custom fonts without weight conflict', () => {
-  assert.equal(Object.keys(FONT_PRESETS).length, 5);
+  assert.equal(Object.keys(FONT_PRESETS).length, 8);
   assert.equal(Object.keys(FONT_SCALE_PRESETS).length, 4);
 
   const styled = buildScaledTextStyle({ fontSize: 16, fontWeight: '800', lineHeight: 24 }, 'baloo', 'xl', true);
@@ -278,4 +291,165 @@ test('withAbiSplits plugin injects conditional ABI split block idempotently', ()
   assert.equal(once.includes('include "armeabi-v7a", "arm64-v8a", "x86_64"'), true);
   assert.equal(once.includes('enable project.hasProperty("splitApks")'), true);
   assert.equal(twice, once);
+});
+
+test('rewards engine computes Fox evolution tiers, mood presets, badges, and spaced repetition dates', () => {
+  assert.equal(STREAK_FREEZE_COST, 100);
+  assert.equal(getFoxRank(0).tier, 1);
+  assert.equal(getFoxRank(60).tier, 2);
+  assert.equal(getFoxRank(250).tier, 3);
+  assert.equal(getFoxRank(600).tier, 5);
+  assert.equal(getFoxRank(2100).tier, 8);
+
+  assert.equal(getMoodPomodoroRecommendation(1).focusMinutes, 15);
+  assert.equal(getMoodPomodoroRecommendation(3).focusMinutes, 25);
+  assert.equal(getMoodPomodoroRecommendation(5).focusMinutes, 50);
+
+  const sr = buildSpacedRepetitionDates('2026-11-30');
+  assert.deepEqual(
+    sr.map((x) => x.offsetDays),
+    [1, 3, 7, 30]
+  );
+  assert.equal(sr[0].dateKey, '2026-12-01');
+  assert.equal(sr[3].dateKey, '2026-12-30');
+
+  const seed = buildSeedState();
+  const snap = computeProgressSnapshot(seed.sessions, seed.tasks, '2026-11-30');
+  const badges = evaluateBadges(seed, snap);
+  assert.equal(badges.length, 14);
+  assert.equal(badges.every((b) => !b.unlocked), true);
+});
+
+test('flashcards engine extracts highlights/headings and timeline parses Persian & ASCII times', () => {
+  const subjects: Subject[] = [
+    { id: 's1', nameFa: 'فیزیک', nameEn: 'Physics', color: '#6AB8EA', icon: 'book' },
+  ];
+  const notes: NoteItem[] = [
+    {
+      id: 'n1',
+      title: 'قوانین نیوتن',
+      subjectId: 's1',
+      tags: ['فصل۲'],
+      pinned: false,
+      createdAt: 1,
+      updatedAt: 1,
+      blocks: [
+        { id: 'b1', type: 'heading', content: 'قانون دوم' },
+        { id: 'b2', type: 'text', content: 'F = m * a' },
+        { id: 'b3', type: 'highlight', content: 'شتاب با نیرو نسبت مستقیم دارد' },
+      ],
+    },
+  ];
+  const cards = extractFlashcardsFromNotes(notes, subjects);
+  assert.equal(cards.length, 2);
+  assert.equal(cards[0].sourceKind, 'heading_pair');
+  assert.equal(cards[1].sourceKind, 'highlight');
+
+  assert.equal(parseTimeLabelToMinutes('14:30'), 870);
+  assert.equal(parseTimeLabelToMinutes('۱۶:۴۵'), 1005);
+  assert.equal(parseTimeLabelToMinutes('invalid'), null);
+});
+
+test('deep analytics computes Day vs Night chronotype, 24h slots, and weekday totals', () => {
+  const morningTs = new Date(2026, 10, 28, 8, 30).getTime(); // Sat 08:30
+  const nightTs = new Date(2026, 10, 28, 23, 15).getTime(); // Sat 23:15
+  const sessions: StudySession[] = [
+    { id: 's1', dateKey: '2026-11-28', subjectId: 'math', phase: 'focus', durationMinutes: 25, completedAt: morningTs },
+    { id: 's2', dateKey: '2026-11-28', subjectId: 'math', phase: 'focus', durationMinutes: 50, completedAt: nightTs },
+  ];
+  const profile = buildTimeOfDayProfile(sessions);
+  assert.equal(profile.dayMinutes, 25);
+  assert.equal(profile.nightMinutes, 50);
+  assert.equal(profile.peakBucketId, 'night');
+
+  const hourly = buildHourlyDistribution(sessions);
+  assert.equal(hourly.length, 8);
+  assert.equal(hourly[2].minutes, 25); // 6-9
+  assert.equal(hourly[7].minutes, 50); // 21-24
+
+  const weekdays = buildWeekdayDistribution(sessions);
+  assert.equal(weekdays.length, 7);
+  assert.equal(weekdays[0].minutes, 75); // Saturday
+});
+
+test('Pni AI enforces free daily quota and unlocks unlimited mode with personal API key', () => {
+  const seed = buildSeedState();
+  const q0 = getAiQuotaStatus(seed.aiConfig, '2026-11-30');
+  assert.equal(q0.mode, 'free_proxy');
+  assert.equal(q0.remaining, FREE_DAILY_AI_LIMIT);
+  assert.equal(q0.isExhausted, false);
+
+  const qExhausted = getAiQuotaStatus(
+    { ...seed.aiConfig, freeUsageDateKey: '2026-11-30', freeUsedToday: 10 },
+    '2026-11-30'
+  );
+  assert.equal(qExhausted.isExhausted, true);
+  assert.equal(qExhausted.remaining, 0);
+
+  const qNextDay = getAiQuotaStatus(
+    { ...seed.aiConfig, freeUsageDateKey: '2026-11-29', freeUsedToday: 10 },
+    '2026-11-30'
+  );
+  assert.equal(qNextDay.isExhausted, false);
+  assert.equal(qNextDay.remaining, 10);
+
+  const qByok = getAiQuotaStatus(
+    { ...seed.aiConfig, mode: 'byok', userApiKey: 'test-personal-api-key-fixture-1234' },
+    '2026-11-30'
+  );
+  assert.equal(qByok.mode, 'byok');
+  assert.equal(qByok.isExhausted, false);
+
+  const ctx = buildPniStudyContext(seed, '2026-11-30');
+  assert.equal(ctx.includes('Pending tasks today'), true);
+});
+
+test('textTones transforms static & dynamic Persian UI strings idempotently without touching user text or English', () => {
+  // Static exact mapping
+  assert.equal(
+    applyTextTone('آماده‌ی یه مطالعه هوشمندانه هستی؟', 'roast', 'fa'),
+    'خب، آماده‌ای بالاخره یه غلطی برای درس‌هات بکنی یا هنوز اومدی فقط صفحه رو دید بزنی؟'
+  );
+  // Standard mode keeps original
+  assert.equal(
+    applyTextTone('آماده‌ی یه مطالعه هوشمندانه هستی؟', 'standard', 'fa'),
+    'آماده‌ی یه مطالعه هوشمندانه هستی؟'
+  );
+  // English mode never alters text
+  assert.equal(applyTextTone('پلنر', 'roast', 'en'), 'پلنر');
+  // User-entered arbitrary task titles remain untouched
+  assert.equal(applyTextTone('حل تمرین فصل ۴ فیزیک', 'roast', 'fa'), 'حل تمرین فصل ۴ فیزیک');
+  // Dynamic pattern rule + idempotency
+  const once = applyTextTone('۲۵ دقیقه', 'roast', 'fa');
+  assert.equal(once, '۲۵ دقیقه تمرکز');
+  assert.equal(applyTextTone(once, 'roast', 'fa'), once);
+
+  const dynOnce = applyTextTone('مناسبت تقویم: روز دانشجو', 'roast', 'fa');
+  assert.equal(dynOnce, 'مناسبت تقویم: روز دانشجو؛ کار از حرف گذشته، بجنب!');
+  assert.equal(applyTextTone(dynOnce, 'roast', 'fa'), dynOnce);
+
+  // Reminder copy in roast mode
+  const roastRem = buildPlayfulReminderCopy(
+    { title: 'مرور ریاضی', details: 'صفحه ۱۰', tone: 'playful' },
+    'fa',
+    'roast'
+  );
+  assert.equal(roastRem.title.includes('وقتشه بجنبی'), true);
+  assert.equal(roastRem.body.includes('قهوه بعداً'), true);
+
+  // Deep dictionary mapping
+  const mapped = applyTextToneDeep({ a: 'پلنر', nested: { b: 'شروع' } }, 'roast', 'fa');
+  assert.equal(mapped.a, 'میز فرماندهی کارها');
+  assert.equal(mapped.nested.b, 'بزن بریم!');
+});
+
+test('buildGeminiModelCandidates prioritizes custom model and deduplicates fallback chain', () => {
+  const def = buildGeminiModelCandidates('');
+  assert.equal(def[0], 'gemini-flash-latest');
+  assert.equal(def.includes('gemini-3.8-flash'), true);
+  assert.equal(def.includes('gemini-4-hydrogen'), true);
+
+  const custom = buildGeminiModelCandidates('models/gemini-4-hydrogen');
+  assert.equal(custom[0], 'gemini-4-hydrogen');
+  assert.equal(custom.filter((m) => m === 'gemini-4-hydrogen').length, 1);
 });

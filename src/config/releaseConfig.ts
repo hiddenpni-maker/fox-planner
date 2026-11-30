@@ -7,13 +7,16 @@ export interface GitHubReleaseConfig {
   githubRepo: string;
   /** Optional custom HTTPS manifest URL; defaults to GitHub Releases API when configured. */
   customManifestUrl?: string;
+  /** Creator-only: paste your deployed Cloudflare Worker HTTPS URL here before building/releasing. */
+  pniAiProxyUrl?: string;
 }
 
 export const RELEASE_CONFIG: GitHubReleaseConfig = {
-  appVersion: '1.0.1',
+  appVersion: '2.2.6',
   versionCode: 2,
   githubOwner: 'hiddenpni-maker',
   githubRepo: 'fox-planner',
+  pniAiProxyUrl: '',
 };
 
 export function isGitHubUpdatesConfigured(config: GitHubReleaseConfig = RELEASE_CONFIG): boolean {

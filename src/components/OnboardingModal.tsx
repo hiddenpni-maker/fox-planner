@@ -2,18 +2,26 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Text } from './FoxText';
 import { Ionicons } from '@expo/vector-icons';
+import { useResponsiveLayout } from '../hooks/useResponsiveLayout';
 import { localizeDigits } from '../i18n/translations';
 import { useFoxStore } from '../store/FoxStoreContext';
 import { THEME_PRESETS } from '../theme/tokens';
 import type { ThemePresetId } from '../types/planner';
 import { FoxMascot, type FoxMood } from './FoxMascot';
 
+type CoachPosition = 'bottom-left' | 'bottom-right' | 'top-left' | 'top-center' | 'bottom-center';
+
 interface LiveTourStep {
   tab: 'planner' | 'pomodoro' | 'notes' | 'progress' | 'wellness';
   plannerSection?: 'tasks' | 'calendar' | 'reminders';
   wellnessSection?: 'guides' | 'habits' | 'breathing';
-  highlightCornerMenu?: boolean;
   mood: FoxMood;
+  /** Distinct accent color per step so the cloud bubble pops visually from the app UI */
+  accent: string;
+  /** Strategic viewport position so underlying elements remain clearly visible */
+  position: CoachPosition;
+  /** Custom cloud bubble width on desktop matching each step's text length */
+  desktopWidth: number;
   badgeFa: string;
   badgeEn: string;
   speechFa: string;
@@ -25,93 +33,117 @@ const TOUR_STEPS: LiveTourStep[] = [
     tab: 'planner',
     plannerSection: 'tasks',
     mood: 'celebrate',
-    badgeFa: 'خوش‌آمدگویی • فاکس پلنر چیه؟ (۱ از ۸)',
-    badgeEn: 'Welcome • What is Fox Planner? (1/8)',
+    accent: '#F59E0B',
+    position: 'bottom-left',
+    desktopWidth: 420,
+    badgeFa: 'درود! من پنی هستم (۱ از ۸)',
+    badgeEn: "Greetings! I'm Pni (1/8)",
     speechFa:
-      'سلام! به فاکس پلنر خوش اومدی 🦊✨ اینجا یک دستیار همه‌کاره‌ست برای اینکه کارها و درس‌هات رو برنامه‌ریزی کنی، با تمرکز درس بخونی، جزوه برداری و رشدت رو ببینی! الان تو بخش «برنامه‌ها» هستیم؛ با دکمه‌ی + برنامه جدید می‌تونی کارهای هر روزت رو بنویسی.',
+      'درود! من پنی (Pni) هستم، روباه همراه مطالعه‌ت. الان تو بخش «برنامه‌ها» هستیم — با کادر افزودن سریع یا «برنامه جدید» کارهات رو بنویس و روی خط زمان روزانه ببین!',
     speechEn:
-      'Welcome to Fox Planner 🦊✨ Your all-in-one study & daily organization companion to plan tasks, focus deeply, take rich notes, and track growth! Right now we are in Tasks—tap + New Task to add your daily goals.',
+      'Greetings! I am Pni, your Fox study companion. In Tasks, add goals with Quick Add or view your day on the Visual Timeline!',
   },
   {
     tab: 'planner',
     plannerSection: 'calendar',
     mood: 'study',
-    badgeFa: 'تقویم شمسی و مناسبت‌ها 📅 (۲ از ۸)',
-    badgeEn: 'Jalali Calendar & Occasions 📅 (2/8)',
+    accent: '#0EA5E9',
+    position: 'bottom-right',
+    desktopWidth: 380,
+    badgeFa: 'تقویم شمسی و مناسبت‌ها (۲ از ۸)',
+    badgeEn: 'Jalali Calendar & Occasions (2/8)',
     speechFa:
-      'از بالای پلنر اومدیم تو تب «تقویم و مناسبت» 📅 اینجا یک تقویم شمسی کامله که مناسبت‌های دانشجویی و ملی رو نشون می‌ده و می‌تونی روزهای امتحان، تحویل پروژه یا کارهای مهمت رو روش علامت بزنی.',
+      'اینجا تقویم کامل شمسیه! مناسبت‌های مهم و روزهای امتحان و تحویل پروژه‌ت رو روش علامت بزن تا هیچ ددلاینی از دستت درنره.',
     speechEn:
-      'Now we switched to Calendar 📅 It gives you a full Persian calendar with key occasions, plus a way to pin your own exams, deadlines, and events.',
+      'Your full Persian calendar! Pin exams, project deadlines, and see important occasions at a glance.',
   },
   {
     tab: 'planner',
     plannerSection: 'reminders',
     mood: 'focus',
-    badgeFa: 'بخش یادآورهای هوشمند ⏰ (۳ از ۸)',
-    badgeEn: 'Smart Reminders ⏰ (3/8)',
+    accent: '#8B5CF6',
+    position: 'bottom-left',
+    desktopWidth: 390,
+    badgeFa: 'یادآورهای ساعتی (۳ از ۸)',
+    badgeEn: 'Smart Reminders (3/8)',
     speechFa:
-      'اینجا بخش «یادآورها» هست ⏰ اگر می‌خوای کاری رو سر یک ساعت مشخص انجام بدی، ساعت و جزئیاتش رو اینجا بنویس. می‌تونی لحن پیام رو هم انتخاب کنی (شوخ و روباهی، انگیزشی یا آرام) تا سر وقت با زنگ صدات بزنم!',
+      'برای کارهای سر ساعت، اینجا اعلان دقیق بساز و لحن پیام منو (روباهی، انگیزشی یا آرام) انتخاب کن تا با صدای دلخواهت خبرت کنم!',
     speechEn:
-      'This is Reminders ⏰ Set exact hours, custom task details, and repeat schedules, and pick how I nudge you (playful, energizing, or gentle)!',
+      'Schedule exact timed reminders and pick my alert personality (playful, energizing, or calm)!',
   },
   {
     tab: 'pomodoro',
     mood: 'focus',
-    badgeFa: 'پومودورو چیه؟ 🍅 (۴ از ۸)',
-    badgeEn: 'What is Pomodoro? 🍅 (4/8)',
+    accent: '#EC4899',
+    position: 'bottom-right',
+    desktopWidth: 410,
+    badgeFa: 'پومودورو، صدای محیطی و حالت Zen (۴ از ۸)',
+    badgeEn: 'Pomodoro, Ambience & Zen Mode (4/8)',
     speechFa:
-      'حالا اومدیم توی «پومودورو» 🍅 شاید اسمش برات جدید باشه، اما خیلی ساده‌ست: مغز انسان بعد از ۲۵ دقیقه تمرکز پیوسته خسته می‌شه! پومودورو یعنی ۲۵ دقیقه درس خوندن واقعی بدون گوشی + ۵ دقیقه استراحت کوتاه. این تایمر زمان‌ها رو می‌شماره و بهت امتیاز می‌ده!',
+      'تایمر پومودورو ۲۵ دقیقه تمرکز خالص + ۵ دقیقه استراحته. می‌تونی صدای باران یا نویز قهوه‌ای بذاری و با «حالت Zen» صفحه رو کاملاً خلوت کنی!',
     speechEn:
-      'Welcome to Pomodoro 🍅 It is a famous focus technique: study deeply for 25 minutes with zero distractions, then take a 5-minute rest so your brain stays fresh! This timer guides your cycles and awards points.',
+      'Focus in 25/5 or 50/10 blocks with procedural rain/brown noise and distraction-free Full-Screen Zen Mode!',
   },
   {
     tab: 'notes',
     mood: 'study',
-    badgeFa: 'دفتر جزوه و نوت‌های چندرسانه‌ای 📓 (۵ از ۸)',
-    badgeEn: 'Multimedia Study Notes 📓 (5/8)',
+    accent: '#10B981',
+    position: 'bottom-left',
+    desktopWidth: 400,
+    badgeFa: 'دفتر جزوه + فلش‌کارت خودکار (۵ از ۸)',
+    badgeEn: 'Rich Notes + Auto Flashcards (5/8)',
     speechFa:
-      'اینجا بخش «نوت‌ها» یا دفتر جزوه‌ی حرفه‌ای توئه 📓 کنار نوشتن متن و تیتر، می‌تونی نکات مهم رو هایلایت کنی، چک‌لیست مرور بسازی، و مستقیم عکس از کتاب یا تخته، ویدیو و فایل PDF رو یک‌جا نگه داری.',
+      'اینجا جزوه، عکس کتاب و PDF نگه دار — هر نکته کلیدی یا متنی بنویسی، دکمه «فلش‌کارت» خودکار برات کارت مرور امتحان می‌سازه!',
     speechEn:
-      'Here is Notes 📓 Combine headings, highlighted takeaways, and checklists with photos from your whiteboard/book, videos, and PDFs—all stored neatly offline.',
+      'Keep rich notes, photos & PDFs — tap Flashcards anytime to auto-turn your notes into Active Recall cards!',
   },
   {
     tab: 'progress',
     mood: 'celebrate',
-    badgeFa: 'نمودار پیشرفت و امتیاز XP یعنی چی؟ 📊 (۶ از ۸)',
-    badgeEn: 'Animated Progress & XP 📊 (6/8)',
+    accent: '#F97316',
+    position: 'top-left',
+    desktopWidth: 410,
+    badgeFa: 'آمار شب/روز، ۸ سطح تکامل و XP (۶ از ۸)',
+    badgeEn: 'Day/Night Analytics & 8 Fox Tiers (6/8)',
     speechFa:
-      'تو بخش «پیشرفت» 📊 ساعت‌های مطالعه‌ت خودکار تبدیل به نمودارهای متحرک می‌شه! «XP» هم یعنی امتیاز تجربه و تلاش؛ با هر کار یا پومودورو امتیاز می‌گیری و سطحت پیش روباه بالا می‌ره. وضعیت حال‌وهوای هر روزت هم اینجاست!',
+      'اینجا می‌بینی شب‌ها بیشتر می‌خونی یا روزها، ساعت طلاییت چیه، و با امتیازهای XP منو در ۸ سطح تکامل میدی و ۱۴ نشان باز می‌کنی!',
     speechEn:
-      'In Progress 📊 your study hours become smooth animated charts! XP stands for Experience Points—you earn XP for completing tasks and sessions while tracking your daily mood trends.',
+      'Discover your Golden Focus Hour, Day vs Night chronotype, evolve me across 8 tiers, and unlock 14 badges!',
   },
   {
     tab: 'wellness',
     wellnessSection: 'guides',
     mood: 'rest',
-    badgeFa: 'آکادمی مطالعه و تنفس ۴-۴-۴-۴ چیه؟ 🌿 (۷ از ۸)',
-    badgeEn: 'Wellness Academy & 4-4-4-4 Breathing 🌿 (7/8)',
+    accent: '#14B8A6',
+    position: 'bottom-left',
+    desktopWidth: 380,
+    badgeFa: 'آکادمی مطالعه و تنفس ۴-۴-۴-۴ (۷ از ۸)',
+    badgeEn: 'Study Academy & Breathing (7/8)',
     speechFa:
-      'اینجا «آکادمی» هست 🌿 پر از روش‌های علمی بهتر درس خوندن، چک‌لیست عادت‌های سالم (مثل نوشیدن آب و استراحت چشم) و «تنفس جعبه‌ای ۴-۴-۴-۴» (۴ ثانیه نفس کشیدن، ۴ ثانیه نگه داشتن و ۴ ثانیه بیرون دادن) برای وقتی که استرس داری!',
+      'تکنیک‌های علمی مطالعه، چک‌لیست سلامت چشم و بدن، و تمرین تنفس ۴-۴-۴-۴ برای آرام‌سازی سریع استرس امتحان اینجاست.',
     speechEn:
-      'Welcome to Academy 🌿 Learn science-backed study methods, check daily health habits, and use 4-4-4-4 Box Breathing (inhale 4s, hold 4s, exhale 4s) to melt away exam stress.',
+      'Science-backed study protocols, daily health habits, and 4-4-4-4 box breathing to melt away stress.',
   },
   {
     tab: 'planner',
     plannerSection: 'tasks',
-    highlightCornerMenu: true,
     mood: 'celebrate',
-    badgeFa: 'تنظیمات، تم‌ها و رمز PIN ⚙️ (۸ از ۸)',
-    badgeEn: 'Themes, Audio & PIN Menu ⚙️ (8/8)',
+    accent: '#6366F1',
+    position: 'bottom-center',
+    desktopWidth: 450,
+    badgeFa: 'انتخاب تم سریع و شروع! (۸ از ۸)',
+    badgeEn: 'Pick a Theme & Go! (8/8)',
     speechFa:
-      'و آخر از همه، دکمه‌ی چرخ‌دنده گوشه بالا سمت راست ⚙️ اینجا می‌تونی تم‌های ساده یا طرح‌دار و فانتزی رو عوض کنی، صدای زنگ‌ها رو تست کنی، رمز «PIN» (قفل ۴ تا ۶ رقمی برای حفظ حریم شخصی) بذاری و وارد کانال تلگرام سازنده بشی!',
+      'همه‌چیز آماده‌ست! همین الان می‌تونی تم دلخواهت رو انتخاب کنی و هر وقت خواستی با Ctrl+K یا منوی تنظیمات همه‌چیز رو شخصی‌سازی کنی.',
     speechEn:
-      'Finally, tap the top-right gear menu ⚙️ to switch between minimal & patterned themes, test audio chimes, set a private PIN passcode, or open the creator Telegram channel!',
+      'You are all set! Pick your favorite theme below and use Ctrl+K or Settings anytime to customize fonts & sounds.',
   },
 ];
 
 /**
- * Live Interactive Guided Tour: navigates the user into each real app section
- * with an animated Fox mascot + comic speech bubble pointing beside it.
+ * Clash-of-Clans inspired Floating Cloud Coach:
+ * High-contrast puffy speech cloud that hops to non-blocking viewport corners on each step,
+ * with distinct per-step colors and widths so it feels alive and never blends into app menus.
  */
 export function OnboardingModal() {
   const {
@@ -126,9 +158,12 @@ export function OnboardingModal() {
     setLanguage,
   } = useFoxStore();
 
+  const { isWide } = useResponsiveLayout();
   const [stepIdx, setStepIdx] = useState(0);
+
   const floatAnim = useRef(new Animated.Value(0)).current;
-  const cornerPulse = useRef(new Animated.Value(0)).current;
+  const popScale = useRef(new Animated.Value(0.92)).current;
+  const popOpacity = useRef(new Animated.Value(0)).current;
 
   const isActive = !state.hasCompletedOnboarding;
   const step = TOUR_STEPS[stepIdx] ?? TOUR_STEPS[0];
@@ -138,29 +173,47 @@ export function OnboardingModal() {
     setActiveTab(step.tab);
     if (step.plannerSection) setPlannerSection(step.plannerSection);
     if (step.wellnessSection) setWellnessSection(step.wellnessSection);
-  }, [isActive, setActiveTab, setPlannerSection, setWellnessSection, step.plannerSection, step.tab, step.wellnessSection]);
+
+    // Pop-in spring every time the cloud hops to a new spot
+    popScale.setValue(0.88);
+    popOpacity.setValue(0.2);
+    Animated.parallel([
+      Animated.spring(popScale, {
+        toValue: 1,
+        friction: 6,
+        tension: 65,
+        useNativeDriver: true,
+      }),
+      Animated.timing(popOpacity, {
+        toValue: 1,
+        duration: 240,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [
+    isActive,
+    popOpacity,
+    popScale,
+    setActiveTab,
+    setPlannerSection,
+    setWellnessSection,
+    step.plannerSection,
+    step.tab,
+    step.wellnessSection,
+    stepIdx,
+  ]);
 
   useEffect(() => {
     if (!isActive) return;
     const bobLoop = Animated.loop(
       Animated.sequence([
-        Animated.timing(floatAnim, { toValue: -6, duration: 700, useNativeDriver: true }),
-        Animated.timing(floatAnim, { toValue: 0, duration: 700, useNativeDriver: true }),
-      ])
-    );
-    const arrowLoop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(cornerPulse, { toValue: -6, duration: 480, useNativeDriver: true }),
-        Animated.timing(cornerPulse, { toValue: 0, duration: 480, useNativeDriver: true }),
+        Animated.timing(floatAnim, { toValue: -7, duration: 750, useNativeDriver: true }),
+        Animated.timing(floatAnim, { toValue: 0, duration: 750, useNativeDriver: true }),
       ])
     );
     bobLoop.start();
-    arrowLoop.start();
-    return () => {
-      bobLoop.stop();
-      arrowLoop.stop();
-    };
-  }, [cornerPulse, floatAnim, isActive]);
+    return () => bobLoop.stop();
+  }, [floatAnim, isActive]);
 
   if (!isActive) return null;
 
@@ -168,170 +221,189 @@ export function OnboardingModal() {
   const isLast = stepIdx === TOUR_STEPS.length - 1;
   const quickThemeIds: ThemePresetId[] = ['midnightSage', 'warmPaper', 'forestFox', 'sakuraBlossom'];
 
+  // Contrasting cloud surface so it NEVER looks like a regular app menu card!
+  const isDarkTheme = theme.mode === 'dark';
+  const cloudBg = isDarkTheme ? '#FFFBF2' : '#162033';
+  const cloudText = isDarkTheme ? '#1E293B' : '#F8FAFC';
+  const cloudSubText = isDarkTheme ? '#475569' : '#CBD5E1';
+  const cloudInnerBg = isDarkTheme ? '#FFF4DC' : '#1E2D45';
+
   const handleFinish = () => {
     setStepIdx(0);
     completeOnboarding();
   };
 
-  return (
-    <View style={styles.overlayLayer} pointerEvents="box-none">
-      {/* Subtle top scrim / corner pointer highlight */}
-      {step.highlightCornerMenu ? (
-        <Animated.View
-          style={[
-            styles.cornerBeacon,
-            {
-              backgroundColor: theme.primary,
-              transform: [{ translateY: cornerPulse }],
-            },
-          ]}
-          pointerEvents="none"
-        >
-          <Ionicons name="arrow-up" size={16} color="#FFF" />
-          <Text style={{ color: '#FFF', fontSize: 11, fontWeight: '900' }}>
-            {lang === 'fa' ? 'اینجا ⚙️' : 'Tap here ⚙️'}
-          </Text>
-        </Animated.View>
-      ) : null}
+  // Compute non-blocking position container styles on desktop; smart bottom/top on mobile
+  const getPositionStyle = () => {
+    if (!isWide) {
+      return step.position.startsWith('top')
+        ? { justifyContent: 'flex-start' as const, alignItems: 'center' as const, paddingTop: 68 }
+        : { justifyContent: 'flex-end' as const, alignItems: 'center' as const, paddingBottom: 80 };
+    }
+    switch (step.position) {
+      case 'top-left':
+        return { justifyContent: 'flex-start' as const, alignItems: 'flex-start' as const, paddingTop: 22, paddingLeft: 24 };
+      case 'top-center':
+        return { justifyContent: 'flex-start' as const, alignItems: 'center' as const, paddingTop: 22 };
+      case 'bottom-right':
+        return {
+          justifyContent: 'flex-end' as const,
+          alignItems: 'flex-end' as const,
+          paddingBottom: 24,
+          paddingRight: isRTL ? 286 : 24,
+        };
+      case 'bottom-center':
+        return { justifyContent: 'flex-end' as const, alignItems: 'center' as const, paddingBottom: 24 };
+      case 'bottom-left':
+      default:
+        return {
+          justifyContent: 'flex-end' as const,
+          alignItems: 'flex-start' as const,
+          paddingBottom: 24,
+          paddingLeft: 24,
+        };
+    }
+  };
 
-      {/* Floating Fox + Speech Bubble Coach Bar near bottom */}
-      <View
+  return (
+    <View style={[styles.overlayLayer, getPositionStyle()]} pointerEvents="box-none">
+      <Animated.View
         style={[
-          styles.coachDock,
+          styles.cloudOuterWrap,
           {
-            backgroundColor: theme.surface,
-            borderColor: theme.primary,
+            maxWidth: isWide ? step.desktopWidth : 440,
+            opacity: popOpacity,
+            transform: [{ scale: popScale }],
           },
         ]}
       >
-        {/* Top pill bar inside coach card */}
-        <View style={[styles.coachMetaRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-          <View style={[styles.stepBadge, { backgroundColor: theme.primarySoft }]}>
-            <Text style={{ color: theme.primary, fontSize: 11, fontWeight: '900' }}>
-              {lang === 'fa' ? step.badgeFa : step.badgeEn}
-            </Text>
-          </View>
-
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <TouchableOpacity onPress={() => setLanguage(lang === 'fa' ? 'en' : 'fa')}>
-              <Text style={{ color: theme.info, fontSize: 11.5, fontWeight: '800' }}>
-                {lang === 'fa' ? 'EN' : 'FA'}
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity onPress={handleFinish}>
-              <Text style={{ color: theme.textMuted, fontSize: 11.5, fontWeight: '800' }}>
-                {lang === 'fa' ? 'بستن تور' : 'Skip'}
-              </Text>
-            </TouchableOpacity>
-          </View>
+        {/* Decorative Puffy Cloud Bumps on Top */}
+        <View style={styles.cloudPuffsRow} pointerEvents="none">
+          <View style={[styles.cloudPuffSm, { backgroundColor: cloudBg, borderColor: step.accent }]} />
+          <View style={[styles.cloudPuffLg, { backgroundColor: cloudBg, borderColor: step.accent }]} />
+          <View style={[styles.cloudPuffMd, { backgroundColor: cloudBg, borderColor: step.accent }]} />
         </View>
 
-        {/* Fox Mascot + Comic Speech Bubble side by side */}
-        <View style={[styles.bubbleStage, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-          <Animated.View style={{ transform: [{ translateY: floatAnim }] }}>
-            <FoxMascot mood={step.mood} size={68} theme={theme} />
-          </Animated.View>
+        {/* Main Cloud Speech Body */}
+        <View
+          style={[
+            styles.cloudBody,
+            {
+              backgroundColor: cloudBg,
+              borderColor: step.accent,
+            },
+          ]}
+        >
+          {/* Top Accent Pill & Controls */}
+          <View style={[styles.coachMetaRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+            <View style={[styles.stepBadge, { backgroundColor: step.accent }]}>
+              <Ionicons name="sparkles" size={12} color="#FFFFFF" />
+              <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '900' }}>
+                {lang === 'fa' ? step.badgeFa : step.badgeEn}
+              </Text>
+            </View>
 
-          {/* Speech Bubble with pointer triangle */}
-          <View style={styles.bubbleOuter}>
-            <View
-              style={[
-                styles.speechPointer,
-                isRTL
-                  ? { right: -7, borderLeftColor: theme.border, backgroundColor: theme.surfaceElevated }
-                  : { left: -7, borderRightColor: theme.border, backgroundColor: theme.surfaceElevated },
-              ]}
-            />
-            <View
-              style={[
-                styles.speechBubble,
-                { backgroundColor: theme.surfaceElevated, borderColor: theme.border },
-              ]}
-            >
-              <Text style={[styles.speechText, { color: theme.text, textAlign: isRTL ? 'right' : 'left' }]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <TouchableOpacity onPress={() => setLanguage(lang === 'fa' ? 'en' : 'fa')}>
+                <Text style={{ color: step.accent, fontSize: 11.5, fontWeight: '900' }}>
+                  {lang === 'fa' ? 'EN' : 'FA'}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={handleFinish}>
+                <Text style={{ color: cloudSubText, fontSize: 11.5, fontWeight: '800' }}>
+                  {lang === 'fa' ? 'بستن' : 'Skip'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          {/* Animated Fox Guide + Cloud Speech Text */}
+          <View style={[styles.bubbleStage, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+            <Animated.View style={{ transform: [{ translateY: floatAnim }] }}>
+              <FoxMascot mood={step.mood} size={66} theme={theme} level={isLast ? 5 : 2} />
+            </Animated.View>
+
+            <View style={[styles.speechInner, { backgroundColor: cloudInnerBg }]}>
+              <Text style={[styles.speechText, { color: cloudText, textAlign: isRTL ? 'right' : 'left' }]}>
                 {lang === 'fa' ? step.speechFa : step.speechEn}
               </Text>
             </View>
           </View>
-        </View>
 
-        {/* Quick theme sampler only on last step */}
-        {isLast ? (
-          <View style={[styles.quickThemesRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-            {quickThemeIds.map((tid) => {
-              const pr = THEME_PRESETS[tid];
-              const act = state.theme === tid;
-              return (
-                <TouchableOpacity
-                  key={tid}
-                  onPress={() => setThemePreset(tid)}
+          {/* Quick Theme Switcher on Final Step */}
+          {isLast ? (
+            <View style={[styles.quickThemesRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+              {quickThemeIds.map((tid) => {
+                const preset = THEME_PRESETS[tid];
+                const active = state.theme === tid;
+                return (
+                  <TouchableOpacity
+                    key={tid}
+                    onPress={() => setThemePreset(tid)}
+                    style={[
+                      styles.themeDotBtn,
+                      {
+                        backgroundColor: preset.bg,
+                        borderColor: active ? step.accent : 'rgba(148,163,184,0.4)',
+                        borderWidth: active ? 2.5 : 1,
+                      },
+                    ]}
+                  >
+                    <View style={[styles.themeDotCore, { backgroundColor: preset.previewDot }]} />
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          ) : null}
+
+          {/* Footer Navigation */}
+          <View style={[styles.footerRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+            {stepIdx > 0 ? (
+              <TouchableOpacity
+                onPress={() => setStepIdx((i) => Math.max(0, i - 1))}
+                style={[styles.prevBtn, { borderColor: `${step.accent}66` }]}
+              >
+                <Text style={{ color: cloudText, fontSize: 12, fontWeight: '800' }}>
+                  {lang === 'fa' ? 'قبلی' : 'Back'}
+                </Text>
+              </TouchableOpacity>
+            ) : (
+              <View style={{ width: 52 }} />
+            )}
+
+            <View style={styles.dotsRow}>
+              {TOUR_STEPS.map((_, idx) => (
+                <View
+                  key={idx}
                   style={[
-                    styles.miniThemeChip,
+                    styles.dot,
                     {
-                      backgroundColor: pr.surfaceElevated,
-                      borderColor: act ? theme.primary : pr.border,
+                      width: idx === stepIdx ? 16 : 6,
+                      backgroundColor: idx === stepIdx ? step.accent : `${step.accent}44`,
                     },
                   ]}
-                >
-                  <Text style={{ fontSize: 12 }}>{pr.emoji}</Text>
-                </TouchableOpacity>
-              );
-            })}
-            <Text style={{ color: theme.textMuted, fontSize: 11, fontWeight: '700', alignSelf: 'center' }}>
-              {lang === 'fa' ? 'تست سریع تم' : 'Quick Theme'}
-            </Text>
-          </View>
-        ) : null}
+                />
+              ))}
+            </View>
 
-        {/* Navigation Dots + Prev / Next */}
-        <View style={[styles.footerRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-          {stepIdx > 0 ? (
             <TouchableOpacity
-              onPress={() => setStepIdx((i) => Math.max(0, i - 1))}
-              style={[styles.prevBtn, { backgroundColor: theme.surfaceElevated, borderColor: theme.border }]}
+              onPress={() => (isLast ? handleFinish() : setStepIdx((i) => i + 1))}
+              style={[styles.nextBtn, { backgroundColor: step.accent }]}
             >
-              <Text style={{ color: theme.textSecondary, fontSize: 12.5, fontWeight: '800' }}>
-                {lang === 'fa' ? 'قبلی' : 'Back'}
+              <Text style={{ color: '#FFFFFF', fontSize: 12.5, fontWeight: '900' }}>
+                {isLast
+                  ? lang === 'fa'
+                    ? 'شروع کنیم!'
+                    : 'Let’s Go!'
+                  : lang === 'fa'
+                  ? `بعدی (${localizeDigits(stepIdx + 1, 'fa')}/${localizeDigits(TOUR_STEPS.length, 'fa')})`
+                  : `Next (${stepIdx + 1}/${TOUR_STEPS.length})`}
               </Text>
+              <Ionicons name={isLast ? 'checkmark' : isRTL ? 'arrow-back' : 'arrow-forward'} size={14} color="#FFFFFF" />
             </TouchableOpacity>
-          ) : (
-            <View style={{ width: 54 }} />
-          )}
-
-          <View style={styles.dots}>
-            {TOUR_STEPS.map((_, idx) => (
-              <View
-                key={idx}
-                style={[
-                  styles.dot,
-                  {
-                    backgroundColor: idx === stepIdx ? theme.primary : theme.surfaceMuted,
-                    width: idx === stepIdx ? 16 : 6,
-                  },
-                ]}
-              />
-            ))}
           </View>
-
-          <TouchableOpacity
-            onPress={() => {
-              if (isLast) handleFinish();
-              else setStepIdx((i) => i + 1);
-            }}
-            style={[styles.nextBtn, { backgroundColor: theme.primary }]}
-          >
-            <Text style={{ color: '#FFF', fontSize: 12.5, fontWeight: '900' }}>
-              {isLast
-                ? lang === 'fa'
-                  ? 'شروع کنیم! 🦊'
-                  : 'Let’s Go! 🦊'
-                : lang === 'fa'
-                ? `بخش بعدی (${localizeDigits(stepIdx + 2, lang)})`
-                : `Next (${stepIdx + 2})`}
-            </Text>
-          </TouchableOpacity>
         </View>
-      </View>
+      </Animated.View>
     </View>
   );
 }
@@ -340,64 +412,129 @@ const styles = StyleSheet.create({
   overlayLayer: {
     position: 'absolute',
     top: 0,
-    right: 0,
-    bottom: 66,
     left: 0,
-    justifyContent: 'flex-end',
-    padding: 12,
-    zIndex: 55,
+    right: 0,
+    bottom: 0,
+    zIndex: 40,
+    paddingHorizontal: 14,
   },
-  cornerBeacon: {
+  cloudOuterWrap: {
+    width: '100%',
+    position: 'relative',
+    paddingTop: 14,
+  },
+  cloudPuffsRow: {
     position: 'absolute',
-    top: 56,
-    right: 14,
+    top: 2,
+    left: 28,
+    right: 28,
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    zIndex: 0,
+  },
+  cloudPuffSm: {
+    width: 34,
+    height: 24,
+    borderRadius: 17,
+    borderWidth: 2,
+  },
+  cloudPuffLg: {
+    width: 58,
+    height: 30,
+    borderRadius: 22,
+    borderWidth: 2,
+    marginTop: -4,
+  },
+  cloudPuffMd: {
+    width: 42,
+    height: 26,
+    borderRadius: 18,
+    borderWidth: 2,
+  },
+  cloudBody: {
+    borderRadius: 34,
+    borderWidth: 2.5,
+    padding: 15,
+    gap: 10,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.28,
+    shadowRadius: 24,
+    elevation: 10,
+    zIndex: 2,
+  },
+  coachMetaRow: {
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  stepBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 14,
+  },
+  bubbleStage: {
+    alignItems: 'center',
+    gap: 10,
+  },
+  speechInner: {
+    flex: 1,
+    borderRadius: 20,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  speechText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    lineHeight: 20,
+  },
+  quickThemesRow: {
+    justifyContent: 'center',
+    gap: 10,
+    paddingVertical: 2,
+  },
+  themeDotBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  themeDotCore: {
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+  },
+  footerRow: {
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginTop: 2,
+  },
+  prevBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 14,
+    borderWidth: 1.5,
+  },
+  dotsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 12,
   },
-  coachDock: {
-    borderRadius: 24,
-    borderWidth: 1.5,
-    padding: 14,
-    gap: 10,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.3,
-    shadowRadius: 16,
-    elevation: 14,
+  dot: {
+    height: 6,
+    borderRadius: 3,
   },
-  coachMetaRow: { justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  stepBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10 },
-  bubbleStage: { alignItems: 'center', gap: 10 },
-  bubbleOuter: { flex: 1, position: 'relative' },
-  speechPointer: {
-    position: 'absolute',
-    top: 20,
-    width: 12,
-    height: 12,
-    transform: [{ rotate: '45deg' }],
-    zIndex: 1,
+  nextBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 16,
   },
-  speechBubble: {
-    borderRadius: 18,
-    borderWidth: 1,
-    padding: 12,
-    zIndex: 2,
-  },
-  speechText: { fontSize: 12.5, lineHeight: 20, fontWeight: '600' },
-  quickThemesRow: { gap: 8, alignItems: 'center' },
-  miniThemeChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 11,
-    borderWidth: 1.5,
-  },
-  footerRow: { alignItems: 'center', justifyContent: 'space-between' },
-  prevBtn: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 13, borderWidth: 1 },
-  dots: { flexDirection: 'row', gap: 4, alignItems: 'center' },
-  dot: { height: 6, borderRadius: 3 },
-  nextBtn: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 14 },
 });

@@ -9,6 +9,7 @@ import {
 import { Text, TextInput } from './FoxText';
 import { Ionicons } from '@expo/vector-icons';
 import { localizeDigits } from '../i18n/translations';
+import { useResponsiveLayout } from '../hooks/useResponsiveLayout';
 import { useFoxStore } from '../store/FoxStoreContext';
 import type { CalendarEvent } from '../types/planner';
 import { formatDateChip, toDateKey } from '../utils/dateUtils';
@@ -37,6 +38,7 @@ export function CalendarOccasionsModal({
   embedded = false,
 }: CalendarOccasionsModalProps) {
   const { state, theme, isRTL, addCalendarEvent, deleteCalendarEvent } = useFoxStore();
+  const { isWide } = useResponsiveLayout();
   const lang = state.language;
   const todayKey = toDateKey();
 
@@ -147,6 +149,8 @@ export function CalendarOccasionsModal({
 
   const bodyContent = (
     <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <View style={isWide ? [styles.bentoGrid, { flexDirection: isRTL ? 'row-reverse' : 'row' }] : null}>
+      <View style={isWide ? { flex: 1.15 } : null}>
       {/* Month Navigation Card */}
           <View style={[styles.calendarCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <View style={[styles.monthHeader, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
@@ -163,7 +167,7 @@ export function CalendarOccasionsModal({
                 </Text>
                 <TouchableOpacity onPress={jumpToToday} style={{ marginTop: 3 }}>
                   <Text style={{ color: theme.primary, fontSize: 11.5, fontWeight: '800' }}>
-                    {lang === 'fa' ? 'برو به امروز 🦊' : 'Jump to Today 🦊'}
+                    {lang === 'fa' ? 'برو به امروز' : 'Jump to Today'}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -280,6 +284,8 @@ export function CalendarOccasionsModal({
             </View>
           </View>
 
+      </View>
+      <View style={isWide ? { flex: 0.95, gap: 12 } : { gap: 12 }}>
           {/* Focused Day Detail Card */}
           <View style={[styles.detailCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <View style={[styles.detailHeader, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
@@ -516,7 +522,9 @@ export function CalendarOccasionsModal({
               </View>
             )}
           </View>
-        </ScrollView>
+          </View>
+      </View>
+    </ScrollView>
   );
 
   if (embedded) {
@@ -576,6 +584,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  bentoGrid: { gap: 14, alignItems: 'flex-start' },
   scrollContent: { padding: 16, gap: 14, paddingBottom: 40 },
   calendarCard: { borderRadius: 24, borderWidth: 1, padding: 14 },
   monthHeader: { alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },

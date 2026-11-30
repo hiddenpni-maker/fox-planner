@@ -10,10 +10,13 @@ import {
 } from 'react-native';
 import { Text, TextInput } from '../components/FoxText';
 import { Ionicons } from '@expo/vector-icons';
+import { FlashcardsModal } from '../components/FlashcardsModal';
 import { FoxMascot } from '../components/FoxMascot';
+import { extractFlashcardsFromNotes } from '../utils/flashcards';
 import { MediaBlockViewer } from '../components/MediaBlockViewer';
 import { SectionHelpButton } from '../components/SectionHelpButton';
 import { localizeDigits } from '../i18n/translations';
+import { useResponsiveLayout } from '../hooks/useResponsiveLayout';
 import { useFoxStore } from '../store/FoxStoreContext';
 import type { NoteBlock, NoteBlockType, NoteItem } from '../types/planner';
 import {
@@ -28,6 +31,7 @@ function makeBlockId(): string {
 
 export function NotesScreen() {
   const { state, theme, strings, isRTL, upsertNote, togglePinNote, deleteNote } = useFoxStore();
+  const { isWide } = useResponsiveLayout();
   const lang = state.language;
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -36,6 +40,7 @@ export function NotesScreen() {
 
   // Editor modal state
   const [editorOpen, setEditorOpen] = useState(false);
+  const [flashcardsOpen, setFlashcardsOpen] = useState(false);
   const [editingNoteId, setEditingNoteId] = useState<string | undefined>(undefined);
   const [noteTitle, setNoteTitle] = useState('');
   const [noteSubjectId, setNoteSubjectId] = useState(state.subjects[0]?.id ?? 'subj-general');
@@ -65,6 +70,11 @@ export function NotesScreen() {
         return inTitle || inTags || inBlocks;
       });
   }, [state.notes, searchQuery, subjectFilter, pinnedOnly]);
+
+  const flashcards = useMemo(
+    () => extractFlashcardsFromNotes(filteredNotes, state.subjects),
+    [filteredNotes, state.subjects]
+  );
 
   const openCreateNote = () => {
     setEditingNoteId(undefined);
@@ -201,9 +211,16 @@ export function NotesScreen() {
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* Header Bar */}
-        <View style={[styles.headerRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-          <View style={{ flex: 1 }}>
+        {/* Header Bar — stacks cleanly into 2 rows on narrow phones so title never wraps vertically */}
+        <View
+          style={[
+            styles.headerRow,
+            isWide
+              ? { flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center' }
+              : { flexDirection: 'column', alignItems: 'stretch', gap: 10 },
+          ]}
+        >
+          <View style={isWide ? { flex: 1 } : undefined}>
             <Text style={[styles.pageTitle, { color: theme.text, textAlign: isRTL ? 'right' : 'left' }]}>
               {strings.notes.title}
             </Text>
@@ -211,7 +228,15 @@ export function NotesScreen() {
               {strings.notes.webVideoNotice}
             </Text>
           </View>
-          <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 8 }}>
+          <View
+            style={{
+              flexDirection: isRTL ? 'row-reverse' : 'row',
+              alignItems: 'center',
+              justifyContent: isWide ? 'flex-start' : 'space-between',
+              flexWrap: 'wrap',
+              gap: 8,
+            }}
+          >
             <SectionHelpButton
               titleFa="راهنمای جزوه‌برداری چندرسانه‌ای"
               titleEn="Rich Media Notes Guide"
@@ -229,6 +254,24 @@ export function NotesScreen() {
               lang={lang}
               isRTL={isRTL}
             />
+            <TouchableOpacity
+              onPress={() => setFlashcardsOpen(true)}
+              style={[
+                styles.flashcardBtn,
+                {
+                  backgroundColor: theme.accentSoft,
+                  borderColor: theme.accent,
+                  flexDirection: isRTL ? 'row-reverse' : 'row',
+                },
+              ]}
+            >
+              <Ionicons name="albums-outline" size={16} color={theme.accent} />
+              <Text style={{ color: theme.accent, fontSize: 12, fontWeight: '800' }}>
+                {lang === 'fa'
+                  ? `فلش‌کارت (${localizeDigits(flashcards.length, 'fa')})`
+                  : `Flashcards (${flashcards.length})`}
+              </Text>
+            </TouchableOpacity>
             <TouchableOpacity
               onPress={openCreateNote}
               style={[styles.newNoteBtn, { backgroundColor: theme.primary }]}
@@ -269,7 +312,7 @@ export function NotesScreen() {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={[styles.filtersRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}
+          contentContainerStyle={[styles.filtersRow, { flexDirection: isRTL ? 'row-reverse' : 'row', flexGrow: 1, justifyContent: isRTL ? 'flex-end' : 'flex-start' }]}
         >
           <TouchableOpacity
             onPress={() => setPinnedOnly((p) => !p)}
@@ -281,9 +324,12 @@ export function NotesScreen() {
               },
             ]}
           >
-            <Text style={{ color: pinnedOnly ? theme.warning : theme.textSecondary, fontSize: 12, fontWeight: '700' }}>
-              📌 {strings.notes.pinnedOnly}
-            </Text>
+            <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 5 }}>
+              <Ionicons name="bookmark" size={13} color={pinnedOnly ? theme.warning : theme.textMuted} />
+              <Text style={{ color: pinnedOnly ? theme.warning : theme.textSecondary, fontSize: 12, fontWeight: '700' }}>
+                {strings.notes.pinnedOnly}
+              </Text>
+            </View>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -337,7 +383,8 @@ export function NotesScreen() {
             <Text style={[styles.emptySub, { color: theme.textMuted }]}>{strings.notes.emptySubtitle}</Text>
           </View>
         ) : (
-          filteredNotes.map((note) => {
+          <View style={[isWide ? [styles.notesGrid, { flexDirection: isRTL ? 'row-reverse' : 'row' }] : null]}>
+          {filteredNotes.map((note) => {
             const sub = getSubject(note.subjectId);
             const imageCount = note.blocks.filter((b) => b.type === 'image').length;
             const videoCount = note.blocks.filter((b) => b.type === 'video').length;
@@ -352,7 +399,7 @@ export function NotesScreen() {
                 key={note.id}
                 activeOpacity={0.85}
                 onPress={() => openEditNote(note)}
-                style={[styles.noteCard, { backgroundColor: theme.surface, borderColor: theme.border }]}
+                style={[styles.noteCard, isWide ? styles.noteCardWide : null, { backgroundColor: theme.surface, borderColor: theme.border }]}
               >
                 <View style={[styles.noteTop, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
                   <View style={[styles.subjPill, { backgroundColor: `${sub.color}24` }]}>
@@ -402,31 +449,38 @@ export function NotesScreen() {
 
                   <View style={[styles.mediaBadges, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
                     {imageCount > 0 ? (
-                      <Text style={{ color: theme.info, fontSize: 11, fontWeight: '700' }}>
-                        🖼️ {localizeDigits(imageCount, lang)}
-                      </Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                        <Ionicons name="image-outline" size={13} color={theme.info} />
+                        <Text style={{ color: theme.info, fontSize: 11, fontWeight: '700' }}>{localizeDigits(imageCount, lang)}</Text>
+                      </View>
                     ) : null}
                     {videoCount > 0 ? (
-                      <Text style={{ color: theme.primary, fontSize: 11, fontWeight: '700' }}>
-                        🎬 {localizeDigits(videoCount, lang)}
-                      </Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                        <Ionicons name="videocam-outline" size={13} color={theme.primary} />
+                        <Text style={{ color: theme.primary, fontSize: 11, fontWeight: '700' }}>{localizeDigits(videoCount, lang)}</Text>
+                      </View>
                     ) : null}
                     {fileCount > 0 ? (
-                      <Text style={{ color: theme.success, fontSize: 11, fontWeight: '700' }}>
-                        📎 {localizeDigits(fileCount, lang)}
-                      </Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                        <Ionicons name="attach-outline" size={13} color={theme.success} />
+                        <Text style={{ color: theme.success, fontSize: 11, fontWeight: '700' }}>{localizeDigits(fileCount, lang)}</Text>
+                      </View>
                     ) : null}
                   </View>
                 </View>
               </TouchableOpacity>
             );
-          })
+          })}
+          </View>
         )}
       </ScrollView>
 
+      <FlashcardsModal visible={flashcardsOpen} cards={flashcards} onClose={() => setFlashcardsOpen(false)} />
+
       {/* Rich Multimedia Block Note Editor */}
-      <Modal visible={editorOpen} animationType="slide" onRequestClose={() => setEditorOpen(false)}>
-        <View style={[styles.editorRoot, { backgroundColor: theme.bg }]}>
+      <Modal visible={editorOpen} transparent={isWide} animationType={isWide ? 'fade' : 'slide'} onRequestClose={() => setEditorOpen(false)}>
+        <View style={isWide ? styles.editorBackdrop : { flex: 1 }}>
+        <View style={[styles.editorRoot, { backgroundColor: theme.bg }, isWide ? [styles.editorDesktopDialog, { borderColor: theme.border }] : null]}>
           <View
             style={[
               styles.editorHeader,
@@ -467,7 +521,7 @@ export function NotesScreen() {
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
-              contentContainerStyle={[styles.filtersRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}
+              contentContainerStyle={[styles.filtersRow, { flexDirection: isRTL ? 'row-reverse' : 'row', flexGrow: 1, justifyContent: isRTL ? 'flex-end' : 'flex-start' }]}
             >
               {state.subjects.map((sub) => {
                 const active = noteSubjectId === sub.id;
@@ -646,6 +700,7 @@ export function NotesScreen() {
             </View>
           </ScrollView>
         </View>
+        </View>
       </Modal>
     </View>
   );
@@ -657,6 +712,14 @@ const styles = StyleSheet.create({
   headerRow: { alignItems: 'center', gap: 12, marginBottom: 12 },
   pageTitle: { fontSize: 21, fontWeight: '900' },
   pageSub: { fontSize: 11, marginTop: 2 },
+  flashcardBtn: {
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 9,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
   newNoteBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -687,6 +750,23 @@ const styles = StyleSheet.create({
   },
   emptyTitle: { fontSize: 16, fontWeight: '800', marginTop: 10, textAlign: 'center' },
   emptySub: { fontSize: 13, marginTop: 6, textAlign: 'center', lineHeight: 20 },
+  notesGrid: { flexWrap: 'wrap', gap: 12 },
+  noteCardWide: { width: '48.8%', marginBottom: 0 },
+  editorBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(6, 10, 18, 0.74)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  editorDesktopDialog: {
+    width: '100%',
+    maxWidth: 740,
+    maxHeight: '90%',
+    borderRadius: 24,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
   noteCard: { borderRadius: 22, borderWidth: 1, padding: 15, marginBottom: 12 },
   noteTop: { justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
   subjPill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10 },

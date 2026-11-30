@@ -19,12 +19,14 @@ export function buildSeedState(): FoxPlannerState {
   return {
     version: 2,
     language: 'fa',
+    textTone: 'standard',
     theme: 'midnightSage',
-    fontFamilyPreset: 'vazirmatn',
+    fontFamilyPreset: 'ibmPlex',
     fontScalePreset: 'md',
     soundStyle: 'crystal_kalimba',
     dailyGoalMinutes: 120,
     foxPoints: 0,
+    streakFreezes: 0,
     hasCompletedOnboarding: false,
     celebrationSoundsEnabled: true,
     subjects: DEFAULT_SUBJECTS,
@@ -51,5 +53,14 @@ export function buildSeedState(): FoxPlannerState {
     },
     bookmarkedGuideIds: [],
     wellnessLogs: [],
+    aiConfig: {
+      mode: 'free_proxy',
+      provider: 'gemini',
+      userApiKey: '',
+      model: '',
+      proxyUrl: '',
+      freeUsedToday: 0,
+      freeUsageDateKey: '',
+    },
   };
 }

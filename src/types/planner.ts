@@ -1,4 +1,5 @@
 export type LanguageCode = 'fa' | 'en';
+export type TextToneId = 'standard' | 'roast';
 export type ThemePresetId =
   | 'midnightSage'
   | 'warmPaper'
@@ -24,8 +25,19 @@ export type SoundStyleId =
   | 'magic_sparkle'
   | 'cozy_pop';
 
-export type FontFamilyPreset = 'vazirmatn' | 'baloo' | 'readex' | 'lalezar' | 'system';
+export type FontFamilyPreset = 'ibmPlex' | 'vazirmatn' | 'rubik' | 'noto' | 'baloo' | 'readex' | 'lalezar' | 'system';
 export type FontScalePreset = 'sm' | 'md' | 'lg' | 'xl';
+export type AiProviderId = 'gemini' | 'openai' | 'openrouter';
+
+export interface AiConfig {
+  mode: 'free_proxy' | 'byok';
+  provider: AiProviderId;
+  userApiKey: string;
+  model: string;
+  proxyUrl: string;
+  freeUsedToday: number;
+  freeUsageDateKey: string;
+}
 
 export interface Subject {
   id: string;
@@ -151,12 +163,14 @@ export interface CalendarEvent {
 export interface FoxPlannerState {
   version: number;
   language: LanguageCode;
+  textTone: TextToneId;
   theme: ThemePresetId;
   fontFamilyPreset: FontFamilyPreset;
   fontScalePreset: FontScalePreset;
   soundStyle: SoundStyleId;
   dailyGoalMinutes: number;
   foxPoints: number;
+  streakFreezes: number;
   hasCompletedOnboarding: boolean;
   celebrationSoundsEnabled: boolean;
   subjects: Subject[];
@@ -170,6 +184,7 @@ export interface FoxPlannerState {
   security: SecurityConfig;
   bookmarkedGuideIds: string[];
   wellnessLogs: DailyWellnessLog[];
+  aiConfig: AiConfig;
 }
 
 export type WellnessCategory = 'focus' | 'study' | 'rest' | 'health';

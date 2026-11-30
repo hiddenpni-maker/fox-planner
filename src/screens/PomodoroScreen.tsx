@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Modal,
   ScrollView,
@@ -10,16 +10,26 @@ import { Text, TextInput } from '../components/FoxText';
 import Svg, { Circle } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import { FoxMascot } from '../components/FoxMascot';
+import { FoxMoodBadge } from '../components/FoxMoodBadge';
 import { SectionHelpButton } from '../components/SectionHelpButton';
 import { getSmartBreakTip } from '../data/wellnessGuides';
+import { useResponsiveLayout } from '../hooks/useResponsiveLayout';
 import { localizeDigits } from '../i18n/translations';
 import { useFoxStore } from '../store/FoxStoreContext';
 import type { PomodoroPhase } from '../types/planner';
+import { toDateKey } from '../utils/dateUtils';
+import { getFoxRank, getMoodPomodoroRecommendation } from '../utils/rewards';
+import { AMBIENT_SOUND_OPTIONS, type AmbientSoundId, startAmbientSound, stopAmbientSound } from '../utils/ambientAudio';
 
 const RING_SIZE = 248;
 const STROKE_WIDTH = 12;
 const RADIUS = (RING_SIZE - STROKE_WIDTH) / 2;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
+
+const ZEN_RING_SIZE = 300;
+const ZEN_STROKE = 14;
+const ZEN_RADIUS = (ZEN_RING_SIZE - ZEN_STROKE) / 2;
+const ZEN_CIRCUMFERENCE = 2 * Math.PI * ZEN_RADIUS;
 
 export function PomodoroScreen() {
   const {
@@ -37,14 +47,29 @@ export function PomodoroScreen() {
     updatePomodoroSettings,
   } = useFoxStore();
 
+  const { isWide, modalMaxWidth } = useResponsiveLayout();
   const lang = state.language;
+  const todayKey = toDateKey();
+
   const [taskModalOpen, setTaskModalOpen] = useState(false);
   const [customModalOpen, setCustomModalOpen] = useState(false);
+  const [zenMode, setZenMode] = useState(false);
+  const [ambientId, setAmbientId] = useState<AmbientSoundId>('none');
 
   const [focusMinsStr, setFocusMinsStr] = useState(String(state.pomodoroSettings.focusMinutes));
   const [shortMinsStr, setShortMinsStr] = useState(String(state.pomodoroSettings.shortBreakMinutes));
   const [longMinsStr, setLongMinsStr] = useState(String(state.pomodoroSettings.longBreakMinutes));
   const [roundsStr, setRoundsStr] = useState(String(state.pomodoroSettings.roundsBeforeLongBreak));
+
+  const foxRank = useMemo(() => getFoxRank(state.foxPoints), [state.foxPoints]);
+  const todayMood = useMemo(
+    () => state.moodLogs.find((m) => m.dateKey === todayKey),
+    [state.moodLogs, todayKey]
+  );
+  const moodRecommendation = useMemo(
+    () => (todayMood ? getMoodPomodoroRecommendation(todayMood.score) : null),
+    [todayMood]
+  );
 
   const mins = Math.floor(pomodoro.secondsLeft / 60);
   const secs = pomodoro.secondsLeft % 60;
@@ -58,6 +83,7 @@ export function PomodoroScreen() {
       ? Math.max(0, Math.min(1, 1 - pomodoro.secondsLeft / pomodoro.totalPhaseSeconds))
       : 0;
   const strokeDashoffset = CIRCUMFERENCE * (1 - progress);
+  const zenDashoffset = ZEN_CIRCUMFERENCE * (1 - progress);
 
   const phaseColor =
     pomodoro.phase === 'focus'
@@ -95,44 +121,34 @@ export function PomodoroScreen() {
     setCustomModalOpen(false);
   };
 
+  const handleSelectAmbient = (id: AmbientSoundId) => {
+    setAmbientId(id);
+    if (id === 'none') {
+      stopAmbientSound();
+    } else {
+      startAmbientSound(id);
+    }
+  };
+
   const pendingTasks = state.tasks.filter((t) => !t.completed);
   const tipPhase = pomodoro.lastCompletedPhase === 'focus' && pomodoro.phase !== 'focus' ? pomodoro.phase : pomodoro.phase;
 
-  return (
-    <ScrollView
-      style={[styles.root, { backgroundColor: theme.bg }]}
-      contentContainerStyle={styles.scrollContent}
-      showsVerticalScrollIndicator={false}
-    >
-      {/* Screen Header with Help Guide */}
-      <View style={[styles.screenHeader, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-        <Text style={[styles.screenTitle, { color: theme.text }]}>
-          {lang === 'fa' ? 'پومودوروی تمرکز ⏱️' : 'Focus Pomodoro ⏱️'}
-        </Text>
-        <SectionHelpButton
-          titleFa="راهنمای تایمر پومودورو و تمرکز عمیق"
-          titleEn="Pomodoro Timer Guide"
-          tipsFa={[
-            'پومودورو یعنی ۲۵ دقیقه تمرکز خالص بدون گوشی + ۵ دقیقه استراحت کوتاه برای بازیابی ذهن.',
-            'می‌توانی تایمر را مستقیم به یکی از تسک‌های پلنرت متصل کنی تا پیشرفتش خودکار ذخیره شود.',
-            'با پایان هر دوره تمرکز، روباه بهت تشویق و ۲۵ امتیاز + ثبت آمار در نمودار پیشرفت می‌دهد!',
-          ]}
-          tipsEn={[
-            'Work in focused blocks (25/5 or 50/10) with intentional short breaks.',
-            'Link any task from Planner to auto-track its Pomodoros.',
-            'Every completed focus session earns +25 Fox points & encouragement chimes!',
-          ]}
-          theme={theme}
-          lang={lang}
-          isRTL={isRTL}
-        />
-      </View>
+  const isMoodPresetActive =
+    moodRecommendation !== null &&
+    state.pomodoroSettings.focusMinutes === moodRecommendation.focusMinutes &&
+    state.pomodoroSettings.shortBreakMinutes === moodRecommendation.shortBreakMinutes;
 
+  const timerColumn = (
+    <View style={[isWide ? styles.desktopCard : null, isWide ? { backgroundColor: theme.surface, borderColor: theme.border } : null]}>
       {/* Phase Switcher */}
       <View
         style={[
           styles.phaseBar,
-          { backgroundColor: theme.surface, borderColor: theme.border, flexDirection: isRTL ? 'row-reverse' : 'row' },
+          {
+            backgroundColor: isWide ? theme.surfaceElevated : theme.surface,
+            borderColor: theme.border,
+            flexDirection: isRTL ? 'row-reverse' : 'row',
+          },
         ]}
       >
         {([
@@ -157,33 +173,6 @@ export function PomodoroScreen() {
           );
         })}
       </View>
-
-      {/* Linked Task Card */}
-      <TouchableOpacity
-        onPress={() => setTaskModalOpen(true)}
-        style={[
-          styles.linkCard,
-          {
-            backgroundColor: theme.surface,
-            borderColor: theme.border,
-            flexDirection: isRTL ? 'row-reverse' : 'row',
-          },
-        ]}
-      >
-        <View style={[styles.linkDot, { backgroundColor: linkedSubject.color }]} />
-        <View style={{ flex: 1 }}>
-          <Text style={[styles.linkLabel, { color: theme.textMuted, textAlign: isRTL ? 'right' : 'left' }]}>
-            {strings.pomodoro.linkedTask} ({lang === 'fa' ? linkedSubject.nameFa : linkedSubject.nameEn})
-          </Text>
-          <Text
-            numberOfLines={1}
-            style={[styles.linkTaskTitle, { color: theme.text, textAlign: isRTL ? 'right' : 'left' }]}
-          >
-            {linkedTask ? linkedTask.title : strings.pomodoro.noTaskLinked}
-          </Text>
-        </View>
-        <Text style={[styles.chooseText, { color: theme.primary }]}>{strings.pomodoro.chooseTask}</Text>
-      </TouchableOpacity>
 
       {/* Main Timer Ring */}
       <View style={styles.ringSection}>
@@ -213,8 +202,10 @@ export function PomodoroScreen() {
           <View style={styles.ringCenter}>
             <FoxMascot
               mood={pomodoro.phase === 'focus' ? 'focus' : 'rest'}
-              size={66}
+              size={68}
               theme={theme}
+              level={foxRank.tier}
+              animated={pomodoro.isRunning}
             />
             <Text style={[styles.timerDigits, { color: theme.text }]}>{formattedTime}</Text>
             <Text style={[styles.roundMeta, { color: theme.textMuted }]}>
@@ -245,7 +236,7 @@ export function PomodoroScreen() {
       <View style={[styles.controlsRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
         <TouchableOpacity
           onPress={resetPomodoro}
-          style={[styles.circleControl, { backgroundColor: theme.surface, borderColor: theme.border }]}
+          style={[styles.circleControl, { backgroundColor: isWide ? theme.surfaceElevated : theme.surface, borderColor: theme.border }]}
         >
           <Ionicons name="refresh" size={22} color={theme.textSecondary} />
         </TouchableOpacity>
@@ -262,70 +253,214 @@ export function PomodoroScreen() {
 
         <TouchableOpacity
           onPress={() => completeCurrentPhase(false)}
-          style={[styles.circleControl, { backgroundColor: theme.surface, borderColor: theme.border }]}
+          style={[styles.circleControl, { backgroundColor: isWide ? theme.surfaceElevated : theme.surface, borderColor: theme.border }]}
         >
           <Ionicons name="play-skip-forward" size={20} color={theme.textSecondary} />
         </TouchableOpacity>
       </View>
 
-      {pomodoro.phase === 'focus' ? (
+      <View style={[styles.subActionRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+        {pomodoro.phase === 'focus' ? (
+          <TouchableOpacity
+            onPress={() => completeCurrentPhase(true)}
+            style={[styles.completeEarlyBtn, { borderColor: theme.border, backgroundColor: isWide ? theme.surfaceElevated : theme.surface }]}
+          >
+            <Ionicons name="checkmark-done-circle-outline" size={17} color={theme.success} />
+            <Text style={[styles.completeEarlyText, { color: theme.success }]}>
+              {strings.pomodoro.completeNow}
+            </Text>
+          </TouchableOpacity>
+        ) : null}
+
         <TouchableOpacity
-          onPress={() => completeCurrentPhase(true)}
-          style={[styles.completeEarlyBtn, { borderColor: theme.border, backgroundColor: theme.surface }]}
+          onPress={() => setZenMode(true)}
+          style={[styles.completeEarlyBtn, { borderColor: theme.primary, backgroundColor: theme.primarySoft }]}
         >
-          <Ionicons name="checkmark-done-circle-outline" size={18} color={theme.success} />
-          <Text style={[styles.completeEarlyText, { color: theme.success }]}>
-            {strings.pomodoro.completeNow}
+          <Ionicons name="expand-outline" size={16} color={theme.primary} />
+          <Text style={[styles.completeEarlyText, { color: theme.primary }]}>
+            {lang === 'fa' ? 'حالت Zen تمام‌صفحه' : 'Full-Screen Zen'}
           </Text>
         </TouchableOpacity>
+      </View>
+    </View>
+  );
+
+  const controlsColumn = (
+    <View style={{ gap: 12 }}>
+      {/* Smart Mood-Adaptive Suggestion Banner */}
+      {moodRecommendation && todayMood ? (
+        <View
+          style={[
+            styles.smartMoodCard,
+            { backgroundColor: theme.surface, borderColor: isMoodPresetActive ? theme.success : theme.primary },
+          ]}
+        >
+          <View style={[styles.smartMoodTop, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+            <FoxMoodBadge score={todayMood.score} size={34} active />
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: theme.primary, fontSize: 12, fontWeight: '900', textAlign: isRTL ? 'right' : 'left' }}>
+                {lang === 'fa'
+                  ? `پیشنهاد هوشمند بر اساس حال امروز (${todayMood.labelFa})`
+                  : `Smart Mood Pace (${todayMood.labelEn})`}
+              </Text>
+              <Text style={{ color: theme.textSecondary, fontSize: 11.5, marginTop: 2, lineHeight: 18, textAlign: isRTL ? 'right' : 'left' }}>
+                {lang === 'fa' ? moodRecommendation.reasonFa : moodRecommendation.reasonEn}
+              </Text>
+            </View>
+          </View>
+          <TouchableOpacity
+            onPress={() =>
+              applyPreset(
+                moodRecommendation.focusMinutes,
+                moodRecommendation.shortBreakMinutes,
+                moodRecommendation.longBreakMinutes
+              )
+            }
+            disabled={isMoodPresetActive}
+            style={[
+              styles.applyMoodBtn,
+              {
+                backgroundColor: isMoodPresetActive ? theme.successSoft : theme.primarySoft,
+                flexDirection: isRTL ? 'row-reverse' : 'row',
+              },
+            ]}
+          >
+            <Ionicons
+              name={isMoodPresetActive ? 'checkmark-circle' : 'flash-outline'}
+              size={15}
+              color={isMoodPresetActive ? theme.success : theme.primary}
+            />
+            <Text style={{ color: isMoodPresetActive ? theme.success : theme.primary, fontSize: 12, fontWeight: '800' }}>
+              {isMoodPresetActive
+                ? lang === 'fa'
+                  ? `ریتم ${moodRecommendation.presetNameFa} فعال است`
+                  : `${moodRecommendation.presetNameEn} active`
+                : lang === 'fa'
+                ? `تنظیم خودکار روی ${moodRecommendation.presetNameFa}`
+                : `Apply ${moodRecommendation.presetNameEn}`}
+            </Text>
+          </TouchableOpacity>
+        </View>
       ) : null}
 
-      {/* Presets */}
-      <Text style={[styles.sectionTitle, { color: theme.textSecondary, textAlign: isRTL ? 'right' : 'left' }]}>
-        {strings.pomodoro.presets}
-      </Text>
-      <View style={[styles.presetRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-        {[
-          { label: strings.pomodoro.presetClassic, f: 25, s: 5, l: 15 },
-          { label: strings.pomodoro.presetDeep, f: 50, s: 10, l: 25 },
-          { label: strings.pomodoro.presetSprint, f: 15, s: 3, l: 10 },
-        ].map((p) => {
-          const active =
-            state.pomodoroSettings.focusMinutes === p.f &&
-            state.pomodoroSettings.shortBreakMinutes === p.s;
-          return (
-            <TouchableOpacity
-              key={p.label}
-              onPress={() => applyPreset(p.f, p.s, p.l)}
-              style={[
-                styles.presetChip,
-                {
-                  backgroundColor: active ? theme.primarySoft : theme.surface,
-                  borderColor: active ? theme.primary : theme.border,
-                },
-              ]}
-            >
-              <Text style={{ color: active ? theme.primary : theme.textSecondary, fontSize: 12, fontWeight: '700' }}>
-                {p.label}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-
-        <TouchableOpacity
-          onPress={() => {
-            setFocusMinsStr(String(state.pomodoroSettings.focusMinutes));
-            setShortMinsStr(String(state.pomodoroSettings.shortBreakMinutes));
-            setLongMinsStr(String(state.pomodoroSettings.longBreakMinutes));
-            setRoundsStr(String(state.pomodoroSettings.roundsBeforeLongBreak));
-            setCustomModalOpen(true);
-          }}
-          style={[styles.presetChip, { backgroundColor: theme.surface, borderColor: theme.border }]}
-        >
-          <Text style={{ color: theme.textSecondary, fontSize: 12, fontWeight: '700' }}>
-            ⚙️ {strings.pomodoro.customTimer}
+      {/* Linked Task Card */}
+      <TouchableOpacity
+        onPress={() => setTaskModalOpen(true)}
+        style={[
+          styles.linkCard,
+          {
+            backgroundColor: theme.surface,
+            borderColor: theme.border,
+            flexDirection: isRTL ? 'row-reverse' : 'row',
+          },
+        ]}
+      >
+        <View style={[styles.linkDot, { backgroundColor: linkedSubject.color }]} />
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.linkLabel, { color: theme.textMuted, textAlign: isRTL ? 'right' : 'left' }]}>
+            {strings.pomodoro.linkedTask} ({lang === 'fa' ? linkedSubject.nameFa : linkedSubject.nameEn})
           </Text>
-        </TouchableOpacity>
+          <Text
+            numberOfLines={1}
+            style={[styles.linkTaskTitle, { color: theme.text, textAlign: isRTL ? 'right' : 'left' }]}
+          >
+            {linkedTask ? linkedTask.title : strings.pomodoro.noTaskLinked}
+          </Text>
+        </View>
+        <Text style={[styles.chooseText, { color: theme.primary }]}>{strings.pomodoro.chooseTask}</Text>
+      </TouchableOpacity>
+
+      {/* Presets Card */}
+      <View style={[styles.panelCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+        <Text style={[styles.sectionTitle, { color: theme.textSecondary, textAlign: isRTL ? 'right' : 'left' }]}>
+          {strings.pomodoro.presets}
+        </Text>
+        <View style={[styles.presetRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+          {[
+            { label: strings.pomodoro.presetClassic, f: 25, s: 5, l: 15 },
+            { label: strings.pomodoro.presetDeep, f: 50, s: 10, l: 25 },
+            { label: strings.pomodoro.presetSprint, f: 15, s: 3, l: 10 },
+          ].map((p) => {
+            const active =
+              state.pomodoroSettings.focusMinutes === p.f &&
+              state.pomodoroSettings.shortBreakMinutes === p.s;
+            return (
+              <TouchableOpacity
+                key={p.label}
+                onPress={() => applyPreset(p.f, p.s, p.l)}
+                style={[
+                  styles.presetChip,
+                  {
+                    backgroundColor: active ? theme.primarySoft : theme.surfaceElevated,
+                    borderColor: active ? theme.primary : theme.border,
+                  },
+                ]}
+              >
+                <Text style={{ color: active ? theme.primary : theme.textSecondary, fontSize: 12, fontWeight: '700' }}>
+                  {p.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+
+          <TouchableOpacity
+            onPress={() => {
+              setFocusMinsStr(String(state.pomodoroSettings.focusMinutes));
+              setShortMinsStr(String(state.pomodoroSettings.shortBreakMinutes));
+              setLongMinsStr(String(state.pomodoroSettings.longBreakMinutes));
+              setRoundsStr(String(state.pomodoroSettings.roundsBeforeLongBreak));
+              setCustomModalOpen(true);
+            }}
+            style={[
+              styles.presetChip,
+              {
+                backgroundColor: theme.surfaceElevated,
+                borderColor: theme.border,
+                flexDirection: isRTL ? 'row-reverse' : 'row',
+                alignItems: 'center',
+                gap: 5,
+              },
+            ]}
+          >
+            <Ionicons name="options-outline" size={14} color={theme.textSecondary} />
+            <Text style={{ color: theme.textSecondary, fontSize: 12, fontWeight: '700' }}>
+              {strings.pomodoro.customTimer}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      {/* Ambient Focus Soundscapes */}
+      <View style={[styles.panelCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+        <Text style={[styles.sectionTitle, { color: theme.textSecondary, textAlign: isRTL ? 'right' : 'left' }]}>
+          {lang === 'fa' ? 'صدای محیطی تمرکز (بدون نیاز به اینترنت)' : 'Ambient Focus Soundscapes'}
+        </Text>
+        <View style={[styles.presetRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+          {AMBIENT_SOUND_OPTIONS.map((opt) => {
+            const active = ambientId === opt.id;
+            return (
+              <TouchableOpacity
+                key={opt.id}
+                onPress={() => handleSelectAmbient(opt.id)}
+                style={[
+                  styles.presetChip,
+                  {
+                    backgroundColor: active ? theme.accentSoft : theme.surfaceElevated,
+                    borderColor: active ? theme.accent : theme.border,
+                    flexDirection: isRTL ? 'row-reverse' : 'row',
+                    alignItems: 'center',
+                    gap: 5,
+                  },
+                ]}
+              >
+                <Ionicons name={opt.icon as never} size={14} color={active ? theme.accent : theme.textSecondary} />
+                <Text style={{ color: active ? theme.accent : theme.textSecondary, fontSize: 12, fontWeight: '700' }}>
+                  {lang === 'fa' ? opt.labelFa : opt.labelEn}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
       </View>
 
       {/* Focus Discipline & Audio Cue Tools */}
@@ -378,11 +513,146 @@ export function PomodoroScreen() {
           {getSmartBreakTip(tipPhase, lang)}
         </Text>
       </View>
+    </View>
+  );
+
+  return (
+    <ScrollView
+      style={[styles.root, { backgroundColor: 'transparent' }]}
+      contentContainerStyle={styles.scrollContent}
+      showsVerticalScrollIndicator={false}
+    >
+      {/* Screen Header with Help Guide */}
+      <View style={[styles.screenHeader, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+        <View style={[styles.titleCluster, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+          <Ionicons name="timer-outline" size={22} color={theme.primary} />
+          <Text style={[styles.screenTitle, { color: theme.text }]}>
+            {lang === 'fa' ? 'پومودوروی تمرکز' : 'Focus Pomodoro'}
+          </Text>
+        </View>
+        <SectionHelpButton
+          titleFa="راهنمای تایمر پومودورو و تمرکز عمیق"
+          titleEn="Pomodoro Timer Guide"
+          tipsFa={[
+            'پومودورو یعنی ۲۵ دقیقه تمرکز خالص بدون گوشی + ۵ دقیقه استراحت کوتاه برای بازیابی ذهن.',
+            'می‌توانی تایمر را مستقیم به یکی از تسک‌های پلنرت متصل کنی یا با «حالت Zen» کل صفحه را خلوت کنی.',
+            'بر اساس حال امروزت، فاکس بهترین ریتم مطالعه (۱۵/۳، ۲۵/۵ یا ۵۰/۱۰) را بهت پیشنهاد می‌دهد.',
+          ]}
+          tipsEn={[
+            'Work in focused blocks (25/5 or 50/10) with intentional short breaks.',
+            'Link any task from Planner or enter distraction-free Full-Screen Zen Mode.',
+            'Every completed focus session earns +25 Fox XP toward evolving your Fox!',
+          ]}
+          theme={theme}
+          lang={lang}
+          isRTL={isRTL}
+        />
+      </View>
+
+      {isWide ? (
+        <View style={[styles.bentoGrid, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+          <View style={{ flex: 1.05 }}>{timerColumn}</View>
+          <View style={{ flex: 0.95 }}>{controlsColumn}</View>
+        </View>
+      ) : (
+        <View style={{ gap: 12 }}>
+          {timerColumn}
+          {controlsColumn}
+        </View>
+      )}
+
+      {/* Full-Screen Zen Mode Modal */}
+      <Modal visible={zenMode} animationType="fade" onRequestClose={() => setZenMode(false)}>
+        <View style={[styles.zenRoot, { backgroundColor: theme.bg }]}>
+          <TouchableOpacity
+            onPress={() => setZenMode(false)}
+            style={[styles.zenCloseBtn, { backgroundColor: theme.surfaceElevated, borderColor: theme.border }]}
+          >
+            <Ionicons name="contract-outline" size={18} color={theme.text} />
+            <Text style={{ color: theme.text, fontSize: 12.5, fontWeight: '800' }}>
+              {lang === 'fa' ? 'خروج از حالت Zen' : 'Exit Zen Mode'}
+            </Text>
+          </TouchableOpacity>
+
+          <Text style={{ color: phaseColor, fontSize: 13, fontWeight: '900', letterSpacing: 0.6 }}>
+            {pomodoro.phase === 'focus'
+              ? strings.pomodoro.focus
+              : pomodoro.phase === 'shortBreak'
+              ? strings.pomodoro.shortBreak
+              : strings.pomodoro.longBreak}
+          </Text>
+
+          {linkedTask ? (
+            <Text style={{ color: theme.textSecondary, fontSize: 16, fontWeight: '800', marginTop: 6, textAlign: 'center', maxWidth: 420 }}>
+              {linkedTask.title}
+            </Text>
+          ) : null}
+
+          <View style={[styles.ringContainer, { width: ZEN_RING_SIZE, height: ZEN_RING_SIZE, marginVertical: 28 }]}>
+            <Svg width={ZEN_RING_SIZE} height={ZEN_RING_SIZE} style={styles.svgRing}>
+              <Circle
+                cx={ZEN_RING_SIZE / 2}
+                cy={ZEN_RING_SIZE / 2}
+                r={ZEN_RADIUS}
+                stroke={theme.surfaceMuted}
+                strokeWidth={ZEN_STROKE}
+                fill="none"
+              />
+              <Circle
+                cx={ZEN_RING_SIZE / 2}
+                cy={ZEN_RING_SIZE / 2}
+                r={ZEN_RADIUS}
+                stroke={phaseColor}
+                strokeWidth={ZEN_STROKE}
+                fill="none"
+                strokeDasharray={`${ZEN_CIRCUMFERENCE} ${ZEN_CIRCUMFERENCE}`}
+                strokeDashoffset={zenDashoffset}
+                strokeLinecap="round"
+                transform={`rotate(-90 ${ZEN_RING_SIZE / 2} ${ZEN_RING_SIZE / 2})`}
+              />
+            </Svg>
+            <View style={styles.ringCenter}>
+              <FoxMascot
+                mood={pomodoro.phase === 'focus' ? 'focus' : 'rest'}
+                size={84}
+                theme={theme}
+                level={foxRank.tier}
+                animated={pomodoro.isRunning}
+              />
+              <Text style={[styles.zenDigits, { color: theme.text }]}>{formattedTime}</Text>
+            </View>
+          </View>
+
+          <View style={[styles.controlsRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+            <TouchableOpacity
+              onPress={resetPomodoro}
+              style={[styles.circleControl, { backgroundColor: theme.surface, borderColor: theme.border }]}
+            >
+              <Ionicons name="refresh" size={22} color={theme.textSecondary} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={togglePomodoroRunning}
+              style={[styles.playHeroBtn, { backgroundColor: phaseColor, paddingHorizontal: 42 }]}
+            >
+              <Ionicons name={pomodoro.isRunning ? 'pause' : 'play'} size={24} color="#FFFFFF" />
+              <Text style={styles.playHeroText}>
+                {pomodoro.isRunning ? strings.pomodoro.pause : strings.pomodoro.start}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => completeCurrentPhase(false)}
+              style={[styles.circleControl, { backgroundColor: theme.surface, borderColor: theme.border }]}
+            >
+              <Ionicons name="play-skip-forward" size={20} color={theme.textSecondary} />
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
 
       {/* Task Picker Modal */}
-      <Modal visible={taskModalOpen} transparent animationType="slide" onRequestClose={() => setTaskModalOpen(false)}>
+      <Modal visible={taskModalOpen} transparent animationType="fade" onRequestClose={() => setTaskModalOpen(false)}>
         <View style={styles.modalBackdrop}>
-          <View style={[styles.modalCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <View style={[styles.modalCard, { backgroundColor: theme.surface, borderColor: theme.border, maxWidth: modalMaxWidth }]}>
             <View style={[styles.modalHeader, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
               <Text style={[styles.modalTitle, { color: theme.text }]}>{strings.pomodoro.chooseTask}</Text>
               <TouchableOpacity onPress={() => setTaskModalOpen(false)}>
@@ -435,7 +705,7 @@ export function PomodoroScreen() {
       {/* Custom Timer Modal */}
       <Modal visible={customModalOpen} transparent animationType="fade" onRequestClose={() => setCustomModalOpen(false)}>
         <View style={styles.modalBackdrop}>
-          <View style={[styles.modalCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <View style={[styles.modalCard, { backgroundColor: theme.surface, borderColor: theme.border, maxWidth: modalMaxWidth }]}>
             <View style={[styles.modalHeader, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
               <Text style={[styles.modalTitle, { color: theme.text }]}>{strings.pomodoro.customModalTitle}</Text>
               <TouchableOpacity onPress={() => setCustomModalOpen(false)}>
@@ -475,9 +745,12 @@ export function PomodoroScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: 'transparent' },
-  scrollContent: { padding: 16, paddingBottom: 110 },
-  screenHeader: { alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
-  screenTitle: { fontSize: 19, fontWeight: '900' },
+  scrollContent: { padding: 18, paddingBottom: 110 },
+  screenHeader: { alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
+  titleCluster: { alignItems: 'center', gap: 8 },
+  screenTitle: { fontSize: 20, fontWeight: '900' },
+  bentoGrid: { gap: 16, alignItems: 'flex-start' },
+  desktopCard: { borderRadius: 26, borderWidth: 1, padding: 20 },
   phaseBar: {
     borderRadius: 20,
     borderWidth: 1,
@@ -491,11 +764,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   phaseTabText: { fontSize: 12, fontWeight: '800' },
-  linkCard: {
-    marginTop: 12,
+  smartMoodCard: {
     borderRadius: 20,
     borderWidth: 1,
-    padding: 13,
+    padding: 14,
+    gap: 10,
+  },
+  smartMoodTop: { alignItems: 'center', gap: 10 },
+  applyMoodBtn: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 9,
+    paddingHorizontal: 12,
+    borderRadius: 13,
+  },
+  linkCard: {
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 14,
     alignItems: 'center',
     gap: 10,
   },
@@ -503,7 +790,7 @@ const styles = StyleSheet.create({
   linkLabel: { fontSize: 11, fontWeight: '600' },
   linkTaskTitle: { fontSize: 14, fontWeight: '800', marginTop: 2 },
   chooseText: { fontSize: 12, fontWeight: '800' },
-  ringSection: { alignItems: 'center', marginVertical: 18 },
+  ringSection: { alignItems: 'center', marginVertical: 20 },
   ringContainer: {
     width: RING_SIZE,
     height: RING_SIZE,
@@ -514,6 +801,7 @@ const styles = StyleSheet.create({
   svgRing: { position: 'absolute', top: 0, left: 0 },
   ringCenter: { alignItems: 'center', justifyContent: 'center' },
   timerDigits: { fontSize: 40, fontWeight: '900', letterSpacing: 1, marginTop: 2 },
+  zenDigits: { fontSize: 52, fontWeight: '900', letterSpacing: 1.5, marginTop: 6 },
   roundMeta: { fontSize: 12, fontWeight: '600', marginTop: 2 },
   roundDots: { flexDirection: 'row', gap: 8, marginTop: 12 },
   roundDot: { width: 10, height: 10, borderRadius: 5 },
@@ -536,28 +824,33 @@ const styles = StyleSheet.create({
     borderRadius: 28,
   },
   playHeroText: { color: '#FFFFFF', fontSize: 16, fontWeight: '900' },
+  subActionRow: {
+    justifyContent: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 14,
+  },
   completeEarlyBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    alignSelf: 'center',
-    marginTop: 12,
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 14,
     borderWidth: 1,
   },
   completeEarlyText: { fontSize: 12, fontWeight: '800' },
-  sectionTitle: { fontSize: 13, fontWeight: '800', marginTop: 20, marginBottom: 8 },
+  panelCard: { borderRadius: 20, borderWidth: 1, padding: 14 },
+  sectionTitle: { fontSize: 13, fontWeight: '800', marginBottom: 10 },
   presetRow: { flexWrap: 'wrap', gap: 8 },
   presetChip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 14, borderWidth: 1 },
-  toolsGrid: { gap: 10, marginTop: 16 },
+  toolsGrid: { gap: 10 },
   toolBox: {
     flex: 1,
-    borderRadius: 16,
+    borderRadius: 18,
     borderWidth: 1,
-    padding: 12,
+    padding: 13,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -565,7 +858,6 @@ const styles = StyleSheet.create({
   toolLabel: { fontSize: 11, fontWeight: '600', textAlign: 'center' },
   toolAction: { fontSize: 12, fontWeight: '800', marginTop: 4 },
   tipCard: {
-    marginTop: 16,
     borderRadius: 18,
     borderWidth: 1,
     padding: 14,
@@ -573,13 +865,32 @@ const styles = StyleSheet.create({
   tipHeader: { alignItems: 'center', gap: 6, marginBottom: 6 },
   tipTitle: { fontSize: 13, fontWeight: '800' },
   tipBody: { fontSize: 13, lineHeight: 21 },
+  zenRoot: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  zenCloseBtn: {
+    position: 'absolute',
+    top: 28,
+    right: 24,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.65)',
+    backgroundColor: 'rgba(6, 10, 18, 0.72)',
     justifyContent: 'center',
+    alignItems: 'center',
     padding: 16,
   },
-  modalCard: { borderRadius: 22, borderWidth: 1, padding: 18 },
+  modalCard: { width: '100%', borderRadius: 22, borderWidth: 1, padding: 18 },
   modalHeader: { justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
   modalTitle: { fontSize: 16, fontWeight: '800' },
   pickItem: { borderWidth: 1, borderRadius: 14, padding: 12, marginBottom: 8 },

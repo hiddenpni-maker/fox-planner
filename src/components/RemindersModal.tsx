@@ -9,11 +9,12 @@ import {
 import { Text, TextInput } from './FoxText';
 import { Ionicons } from '@expo/vector-icons';
 import { localizeDigits } from '../i18n/translations';
+import { useResponsiveLayout } from '../hooks/useResponsiveLayout';
 import { useFoxStore } from '../store/FoxStoreContext';
 import type { ReminderItem, ReminderRepeat, ReminderTone } from '../types/planner';
 import { shiftDateKey, toDateKey } from '../utils/dateUtils';
 import { dateKeyToJalali, JALALI_MONTH_NAMES_FA } from '../utils/jalaliCalendar';
-import { buildPlayfulReminderCopy } from '../utils/notifications';
+import { buildPlayfulReminderCopy, triggerWebSystemNotification } from '../utils/notifications';
 import { playCelebrationSound, triggerHaptic } from '../utils/soundEffects';
 import { ReminderAlertModal } from './ReminderAlertModal';
 
@@ -33,6 +34,7 @@ export function RemindersModal({ visible = true, onClose, defaultDateKey, embedd
     toggleReminderEnabled,
     deleteReminder,
   } = useFoxStore();
+  const { isWide } = useResponsiveLayout();
   const lang = state.language;
 
   const now = new Date();
@@ -84,7 +86,8 @@ export function RemindersModal({ visible = true, onClose, defaultDateKey, embedd
       details: details.trim() || undefined,
       tone,
     },
-    lang
+    lang,
+    state.textTone ?? 'standard'
   );
 
   const handleSave = async () => {
@@ -111,6 +114,14 @@ export function RemindersModal({ visible = true, onClose, defaultDateKey, embedd
 
   const handleTestPreview = () => {
     void triggerHaptic('success');
+    void triggerWebSystemNotification(
+      {
+        title: title.trim() || (lang === 'fa' ? 'وقت مطالعه‌ی باحال با پنی!' : 'Playful Pni Study Session!'),
+        details: details.trim() || undefined,
+        tone,
+      },
+      lang
+    );
     void playCelebrationSound('reminder', state.celebrationSoundsEnabled);
     setPreviewAlert({
       id: 'preview-reminder',
@@ -146,6 +157,8 @@ export function RemindersModal({ visible = true, onClose, defaultDateKey, embedd
 
   const bodyContent = (
     <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <View style={isWide ? [styles.bentoGrid, { flexDirection: isRTL ? 'row-reverse' : 'row' }] : null}>
+      <View style={isWide ? { flex: 1.05 } : null}>
       {/* Creator / Editor Card */}
           <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <Text style={[styles.sectionTitle, { color: theme.text, textAlign: isRTL ? 'right' : 'left' }]}>
@@ -382,7 +395,7 @@ export function RemindersModal({ visible = true, onClose, defaultDateKey, embedd
                     ]}
                   >
                     <Text style={{ color: active ? theme.accent : theme.textSecondary, fontSize: 11.5, fontWeight: '800' }}>
-                      {opt.emoji} {lang === 'fa' ? opt.fa : opt.en}
+                      {lang === 'fa' ? opt.fa : opt.en}
                     </Text>
                   </TouchableOpacity>
                 );
@@ -437,13 +450,15 @@ export function RemindersModal({ visible = true, onClose, defaultDateKey, embedd
                       ? 'ذخیره تغییرات یادآور'
                       : 'Save Changes'
                     : lang === 'fa'
-                    ? 'تنظیم و فعال‌سازی اعلان 🦊'
-                    : 'Schedule Reminder 🦊'}
+                    ? 'تنظیم و فعال‌سازی اعلان'
+                    : 'Schedule Reminder'}
                 </Text>
               </TouchableOpacity>
             </View>
           </View>
 
+      </View>
+      <View style={isWide ? { flex: 0.95 } : null}>
           {/* Saved Reminders List */}
           <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <Text style={[styles.sectionTitle, { color: theme.text, textAlign: isRTL ? 'right' : 'left' }]}>
@@ -455,8 +470,8 @@ export function RemindersModal({ visible = true, onClose, defaultDateKey, embedd
             {state.reminders.length === 0 ? (
               <Text style={{ color: theme.textMuted, fontSize: 13, textAlign: 'center', paddingVertical: 14 }}>
                 {lang === 'fa'
-                  ? 'هنوز یادآوری نساختی! از فرم بالا اولین اعلان باحالت رو بساز 🦊'
-                  : 'No reminders yet! Create your first playful Fox alert above 🦊'}
+                  ? 'هنوز یادآوری نساختی! از فرم بالا اولین اعلان باحالت رو بساز'
+                  : 'No reminders yet! Create your first playful Fox alert above'}
               </Text>
             ) : (
               <View style={{ gap: 10 }}>
@@ -532,7 +547,9 @@ export function RemindersModal({ visible = true, onClose, defaultDateKey, embedd
               </View>
             )}
           </View>
-        </ScrollView>
+          </View>
+      </View>
+    </ScrollView>
   );
 
   if (embedded) {
@@ -605,6 +622,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  bentoGrid: { gap: 14, alignItems: 'flex-start' },
   scrollContent: { padding: 16, gap: 14, paddingBottom: 42 },
   card: { borderRadius: 24, borderWidth: 1, padding: 16, gap: 10 },
   sectionTitle: { fontSize: 15, fontWeight: '900', marginBottom: 4 },

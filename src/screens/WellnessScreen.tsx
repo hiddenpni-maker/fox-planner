@@ -9,6 +9,7 @@ import { localizeDigits } from '../i18n/translations';
 import { useFoxStore, type WellnessSectionKey } from '../store/FoxStoreContext';
 import type { WellnessCategory } from '../types/planner';
 import { toDateKey } from '../utils/dateUtils';
+import { playBreathingPhaseCue, stopBreathingAudio, type BreathingPhase } from '../utils/breathingAudio';
 
 type GuideFilter = 'all' | WellnessCategory;
 
@@ -34,6 +35,7 @@ export function WellnessScreen() {
   // Interactive 4-4-4-4 Box Breathing state + animated circle
   const [breathingActive, setBreathingActive] = useState(false);
   const [breathingTick, setBreathingTick] = useState(0);
+  const [breathSoundEnabled, setBreathSoundEnabled] = useState(true);
   const breathScale = useRef(new Animated.Value(0.82)).current;
 
   useEffect(() => {
@@ -73,6 +75,23 @@ export function WellnessScreen() {
       useNativeDriver: true,
     }).start();
   }, [breathingActive, breathScale, cyclePos]);
+
+  // Trigger distinct 4-second musical + breath cues at each phase boundary (0, 4, 8, 12)
+  useEffect(() => {
+    if (!breathingActive || !breathSoundEnabled) {
+      stopBreathingAudio();
+      return;
+    }
+    if (cyclePos % 4 === 0) {
+      const phase: BreathingPhase =
+        cyclePos === 0 ? 'inhale' : cyclePos === 4 ? 'holdFull' : cyclePos === 8 ? 'exhale' : 'holdEmpty';
+      playBreathingPhaseCue(phase, 4);
+    }
+  }, [breathingActive, breathSoundEnabled, cyclePos]);
+
+  useEffect(() => {
+    return () => stopBreathingAudio();
+  }, []);
 
   const todayHabits =
     state.wellnessLogs.find((l) => l.dateKey === todayKey)?.completedHabitIds ?? [];
@@ -389,6 +408,38 @@ export function WellnessScreen() {
                 {breathingActive ? strings.wellness.breathingStop : strings.wellness.breathingStart}
               </Text>
             </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => {
+                setBreathSoundEnabled((v) => {
+                  const next = !v;
+                  if (!next) stopBreathingAudio();
+                  return next;
+                });
+              }}
+              style={[
+                styles.breathAudioPill,
+                {
+                  backgroundColor: breathSoundEnabled ? theme.successSoft : theme.surfaceElevated,
+                  borderColor: breathSoundEnabled ? theme.success : theme.border,
+                  flexDirection: isRTL ? 'row-reverse' : 'row',
+                },
+              ]}
+            >
+              <Ionicons
+                name={breathSoundEnabled ? 'volume-high-outline' : 'volume-mute-outline'}
+                size={16}
+                color={breathSoundEnabled ? theme.success : theme.textMuted}
+              />
+              <Text style={{ color: breathSoundEnabled ? theme.success : theme.textMuted, fontSize: 12, fontWeight: '800' }}>
+                {lang === 'fa'
+                  ? breathSoundEnabled
+                    ? 'راهنمای صوتی دم و بازدم فعال (مناسب چشم بسته)'
+                    : 'راهنمای صوتی خاموش است'
+                  : breathSoundEnabled
+                  ? 'Eyes-Closed Audio Guide: ON'
+                  : 'Audio Guide: OFF'}
+              </Text>
+            </TouchableOpacity>
           </View>
         ) : null}
       </ScrollView>
@@ -409,6 +460,16 @@ const styles = StyleSheet.create({
     gap: 5,
     paddingVertical: 9,
     borderRadius: 13,
+  },
+  breathAudioPill: {
+    marginTop: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 14,
+    borderWidth: 1,
   },
   scrollContent: { padding: 16, paddingBottom: 110 },
   filterRow: { gap: 8, paddingVertical: 6, marginBottom: 10 },

@@ -3,6 +3,7 @@ import { Modal, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Text } from './FoxText';
 import { Ionicons } from '@expo/vector-icons';
 import { FoxMascot } from './FoxMascot';
+import { useResponsiveLayout } from '../hooks/useResponsiveLayout';
 import type { FoxTheme } from '../theme/tokens';
 import type { LanguageCode } from '../types/planner';
 
@@ -26,6 +27,7 @@ export function SectionHelpButton({
   lang,
   isRTL,
 }: SectionHelpButtonProps) {
+  const { modalMaxWidth } = useResponsiveLayout();
   const [open, setOpen] = useState(false);
   const tips = lang === 'fa' ? tipsFa : tipsEn;
 
@@ -46,7 +48,7 @@ export function SectionHelpButton({
 
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <View style={styles.backdrop}>
-          <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border, maxWidth: modalMaxWidth }]}>
             <View style={[styles.header, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
               <FoxMascot mood="study" size={56} theme={theme} />
               <Text style={[styles.title, { color: theme.text, textAlign: isRTL ? 'right' : 'left' }]}>
@@ -90,9 +92,10 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: 'rgba(6, 10, 18, 0.72)',
     justifyContent: 'center',
+    alignItems: 'center',
     padding: 20,
   },
-  card: { borderRadius: 24, borderWidth: 1, padding: 18 },
+  card: { width: '100%', borderRadius: 24, borderWidth: 1, padding: 20 },
   header: { alignItems: 'center', gap: 12 },
   title: { flex: 1, fontSize: 16, fontWeight: '900', lineHeight: 24 },
   tipRow: { alignItems: 'flex-start', gap: 8 },

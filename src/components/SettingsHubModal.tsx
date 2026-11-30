@@ -11,11 +11,13 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { RELEASE_CONFIG } from '../config/releaseConfig';
+import { TEXT_TONE_PRESETS } from '../i18n/textTones';
 import { localizeDigits } from '../i18n/translations';
+import { useResponsiveLayout } from '../hooks/useResponsiveLayout';
 import { useFoxStore } from '../store/FoxStoreContext';
 import { THEME_PRESETS } from '../theme/tokens';
 import { FONT_PRESETS, FONT_SCALE_PRESETS, resolveFontFamilyForWeight } from '../theme/typography';
-import type { FontFamilyPreset, FontScalePreset, ThemePresetId } from '../types/planner';
+import type { FontFamilyPreset, FontScalePreset, TextToneId, ThemePresetId } from '../types/planner';
 import { isValidPinFormat } from '../utils/security';
 import { playSoundByStyle, SOUND_STYLES } from '../utils/soundEffects';
 import { checkForGitHubUpdate, isSafeHttpsUrl, type UpdateManifest } from '../utils/updater';
@@ -23,7 +25,7 @@ import { FoxMascot } from './FoxMascot';
 import { Text, TextInput } from './FoxText';
 import { UpdateModal } from './UpdateModal';
 
-type SettingsSection = 'menu' | 'themes' | 'fonts' | 'audio' | 'security' | 'system' | 'creator';
+type SettingsSection = 'menu' | 'themes' | 'fonts' | 'tones' | 'audio' | 'security' | 'system' | 'creator';
 
 /** Multi-panel corner Settings Drawer triggered from the top-right 3-line / gear icon. */
 export function SettingsHubModal() {
@@ -38,6 +40,7 @@ export function SettingsHubModal() {
     setThemePreset,
     setFontFamilyPreset,
     setFontScalePreset,
+    setTextTone,
     setSoundStyle,
     toggleCelebrationSounds,
     reopenOnboarding,
@@ -49,6 +52,7 @@ export function SettingsHubModal() {
     importBackupJson,
   } = useFoxStore();
 
+  const { isWide } = useResponsiveLayout();
   const lang = state.language;
   const [section, setSection] = useState<SettingsSection>('menu');
 
@@ -113,6 +117,7 @@ export function SettingsHubModal() {
   const activeFontMeta = FONT_PRESETS[state.fontFamilyPreset] ?? FONT_PRESETS.vazirmatn;
   const activeScaleMeta = FONT_SCALE_PRESETS[state.fontScalePreset] ?? FONT_SCALE_PRESETS.md;
   const activeSoundMeta = SOUND_STYLES.find((s) => s.id === state.soundStyle) ?? SOUND_STYLES[0];
+  const activeToneMeta = TEXT_TONE_PRESETS[state.textTone ?? 'standard'] ?? TEXT_TONE_PRESETS.standard;
 
   const menuCards: Array<{
     key: Exclude<SettingsSection, 'menu'>;
@@ -140,6 +145,15 @@ export function SettingsHubModal() {
       titleEn: 'Persian Fonts & Text Size',
       subFa: `${activeFontMeta.nameFa} • اندازه ${activeScaleMeta.labelFa}`,
       subEn: `${activeFontMeta.nameEn} • Size ${activeScaleMeta.labelEn}`,
+    },
+    {
+      key: 'tones',
+      icon: 'chatbubbles-outline',
+      color: theme.danger,
+      titleFa: 'مود و لحن نوشته‌ها',
+      titleEn: 'Text Tone & Personality',
+      subFa: `${activeToneMeta.emoji} ${activeToneMeta.titleFa}`,
+      subEn: `${activeToneMeta.emoji} ${activeToneMeta.titleEn}`,
     },
     {
       key: 'audio',
@@ -187,14 +201,15 @@ export function SettingsHubModal() {
   ];
 
   const sectionTitle = () => {
-    if (section === 'menu') return lang === 'fa' ? 'منو و تنظیمات فاکس پلنر ⚙️' : 'Settings & Menu ⚙️';
+    if (section === 'menu') return lang === 'fa' ? 'منو و تنظیمات فاکس پلنر' : 'Settings & Menu';
     const found = menuCards.find((m) => m.key === section);
     return found ? (lang === 'fa' ? found.titleFa : found.titleEn) : '';
   };
 
   return (
-    <Modal visible={settingsMenuOpen} animationType="slide" onRequestClose={closeModal}>
-      <View style={[styles.container, { backgroundColor: theme.bg }]}>
+    <Modal visible={settingsMenuOpen} transparent={isWide} animationType={isWide ? 'fade' : 'slide'} onRequestClose={closeModal}>
+      <View style={isWide ? styles.desktopBackdrop : { flex: 1 }}>
+      <View style={[styles.container, { backgroundColor: theme.bg }, isWide ? [styles.desktopDialog, { borderColor: theme.border }] : null]}>
         {/* Top Drawer Bar */}
         <View
           style={[
@@ -461,6 +476,149 @@ export function SettingsHubModal() {
                       </RNText>
                     </View>
                     {active ? <Ionicons name="checkmark-circle" size={22} color={theme.primary} /> : null}
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          ) : null}
+
+          {/* PANEL 2.5: Text Tone & Personality Switcher */}
+          {section === 'tones' ? (
+            <View style={{ gap: 12 }}>
+              <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                <Text
+                  rawTone
+                  style={{ color: theme.primary, fontSize: 12, fontWeight: '800', textAlign: isRTL ? 'right' : 'left' }}
+                >
+                  {lang === 'fa' ? 'پیش‌نمایش زنده لحن انتخاب‌شده' : 'Live Tone Preview'}
+                </Text>
+                <Text
+                  rawTone
+                  style={{
+                    color: theme.text,
+                    fontSize: 15,
+                    fontWeight: '800',
+                    marginTop: 6,
+                    lineHeight: 24,
+                    textAlign: isRTL ? 'right' : 'left',
+                  }}
+                >
+                  {lang === 'fa' ? activeToneMeta.sampleQuoteFa : activeToneMeta.sampleQuoteEn}
+                </Text>
+                <Text
+                  rawTone
+                  style={{
+                    color: theme.textMuted,
+                    fontSize: 12,
+                    marginTop: 6,
+                    lineHeight: 19,
+                    textAlign: isRTL ? 'right' : 'left',
+                  }}
+                >
+                  {lang === 'fa'
+                    ? 'با تغییر مود، بیش از ۴۶۰ متن و پیام پنی در کل برنامه به‌صورت آنی عوض می‌شوند (بدون دست زدن به تسک‌ها و جزوه‌های شخصی تو).'
+                    : 'Switching tone updates 460+ Persian UI strings & Pni messages instantly without modifying your personal tasks or notes.'}
+                </Text>
+              </View>
+
+              {(['standard', 'roast'] as TextToneId[]).map((toneId) => {
+                const meta = TEXT_TONE_PRESETS[toneId];
+                const active = (state.textTone ?? 'standard') === toneId;
+                return (
+                  <TouchableOpacity
+                    key={toneId}
+                    onPress={() => setTextTone(toneId)}
+                    style={[
+                      styles.card,
+                      {
+                        backgroundColor: active ? theme.primarySoft : theme.surface,
+                        borderColor: active ? theme.primary : theme.border,
+                        borderWidth: active ? 2 : 1,
+                      },
+                    ]}
+                  >
+                    <View
+                      style={{
+                        flexDirection: isRTL ? 'row-reverse' : 'row',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 10,
+                      }}
+                    >
+                      <View
+                        style={{
+                          flexDirection: isRTL ? 'row-reverse' : 'row',
+                          alignItems: 'center',
+                          gap: 8,
+                          flex: 1,
+                        }}
+                      >
+                        <Text rawTone style={{ fontSize: 22 }}>{meta.emoji}</Text>
+                        <View style={{ flex: 1 }}>
+                          <Text
+                            rawTone
+                            style={{
+                              color: theme.text,
+                              fontSize: 15,
+                              fontWeight: '900',
+                              textAlign: isRTL ? 'right' : 'left',
+                            }}
+                          >
+                            {lang === 'fa' ? meta.titleFa : meta.titleEn}
+                          </Text>
+                          <Text
+                            rawTone
+                            style={{
+                              color: active ? theme.primary : theme.textMuted,
+                              fontSize: 11.5,
+                              fontWeight: '800',
+                              marginTop: 2,
+                              textAlign: isRTL ? 'right' : 'left',
+                            }}
+                          >
+                            {lang === 'fa' ? meta.badgeFa : meta.badgeEn}
+                          </Text>
+                        </View>
+                      </View>
+                      {active ? <Ionicons name="checkmark-circle" size={24} color={theme.primary} /> : null}
+                    </View>
+
+                    <Text
+                      rawTone
+                      style={{
+                        color: theme.textSecondary,
+                        fontSize: 12.5,
+                        lineHeight: 20,
+                        marginTop: 8,
+                        textAlign: isRTL ? 'right' : 'left',
+                      }}
+                    >
+                      {lang === 'fa' ? meta.descriptionFa : meta.descriptionEn}
+                    </Text>
+
+                    <View
+                      style={{
+                        marginTop: 10,
+                        paddingHorizontal: 12,
+                        paddingVertical: 8,
+                        borderRadius: 12,
+                        backgroundColor: theme.surfaceElevated,
+                        borderWidth: 1,
+                        borderColor: theme.border,
+                      }}
+                    >
+                      <Text
+                        rawTone
+                        style={{
+                          color: theme.text,
+                          fontSize: 12.5,
+                          lineHeight: 20,
+                          textAlign: isRTL ? 'right' : 'left',
+                        }}
+                      >
+                        «{lang === 'fa' ? meta.sampleQuoteFa : meta.sampleQuoteEn}»
+                      </Text>
+                    </View>
                   </TouchableOpacity>
                 );
               })}
@@ -796,11 +954,27 @@ export function SettingsHubModal() {
           onClose={() => setUpdateModalOpen(false)}
         />
       </View>
+      </View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
+  desktopBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(6, 10, 18, 0.72)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  desktopDialog: {
+    width: '100%',
+    maxWidth: 680,
+    maxHeight: '88%',
+    borderRadius: 26,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
   container: { flex: 1 },
   header: {
     alignItems: 'center',
@@ -828,6 +1002,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   scrollContent: { padding: 16, gap: 12, paddingBottom: 42 },
+  card: {
+    padding: 15,
+    borderRadius: 20,
+    borderWidth: 1,
+  },
   menuCard: {
     alignItems: 'center',
     gap: 12,

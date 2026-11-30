@@ -10,14 +10,18 @@ import { Text, TextInput } from '../components/FoxText';
 import { Ionicons } from '@expo/vector-icons';
 import { CalendarOccasionsModal } from '../components/CalendarOccasionsModal';
 import { DailyMoodPrompt } from '../components/DailyMoodPrompt';
+import { DailyTimelineView } from '../components/DailyTimelineView';
 import { FoxMascot } from '../components/FoxMascot';
+import { FoxMoodBadge } from '../components/FoxMoodBadge';
+import { useResponsiveLayout } from '../hooks/useResponsiveLayout';
+import { buildSpacedRepetitionDates, getFoxRank } from '../utils/rewards';
 import { RemindersModal } from '../components/RemindersModal';
 import { SectionHelpButton } from '../components/SectionHelpButton';
 import { SUGGESTED_SUBJECT_PRESETS } from '../data/seedData';
 import { useFoxStore } from '../store/FoxStoreContext';
 import { getPriorityLabel, localizeDigits } from '../i18n/translations';
 import { computeProgressSnapshot } from '../utils/analytics';
-import { formatDateChip, getWeekStripKeys, toDateKey } from '../utils/dateUtils';
+import { formatDateChip, getWeekStripKeys, shiftDateKey, toDateKey } from '../utils/dateUtils';
 import { dateKeyToJalali, IRAN_JALALI_OCCASIONS, JALALI_MONTH_NAMES_FA } from '../utils/jalaliCalendar';
 import type { SubTask, TaskItem, TaskPriority } from '../types/planner';
 
@@ -42,6 +46,8 @@ export function PlannerScreen() {
     deleteSubject,
   } = useFoxStore();
 
+  const { isWide, modalMaxWidth } = useResponsiveLayout();
+  const foxRank = useMemo(() => getFoxRank(state.foxPoints), [state.foxPoints]);
   const todayKey = toDateKey();
   const [selectedDateKey, setSelectedDateKey] = useState(todayKey);
   const [filterMode, setFilterMode] = useState<FilterMode>('all');
@@ -58,6 +64,9 @@ export function PlannerScreen() {
   const [estPomodoros, setEstPomodoros] = useState(2);
   const [subtasks, setSubtasks] = useState<SubTask[]>([]);
   const [newSubtaskText, setNewSubtaskText] = useState('');
+  const [spacedRepetition, setSpacedRepetition] = useState(false);
+  const [quickTitle, setQuickTitle] = useState('');
+  const [taskViewMode, setTaskViewMode] = useState<'list' | 'timeline'>('list');
 
   // Mood & Subject Manager modal states
   const [moodPromptOpen, setMoodPromptOpen] = useState(false);
@@ -89,6 +98,46 @@ export function PlannerScreen() {
     () => state.calendarEvents.filter((e) => e.dateKey === selectedDateKey),
     [state.calendarEvents, selectedDateKey]
   );
+
+  const yesterdayKey = useMemo(() => shiftDateKey(todayKey, -1), [todayKey]);
+  const yesterdayPendingTasks = useMemo(
+    () => state.tasks.filter((t) => t.dateKey === yesterdayKey && !t.completed),
+    [state.tasks, yesterdayKey]
+  );
+
+  const handleQuickAdd = () => {
+    const trimmed = quickTitle.trim();
+    if (!trimmed) return;
+    upsertTask({
+      title: trimmed,
+      dateKey: selectedDateKey,
+      subjectId: selectedSubjectFilter !== 'all' ? selectedSubjectFilter : state.subjects[0]?.id ?? 'subj-general',
+      priority: 'medium',
+      estimatedPomodoros: 1,
+      completedPomodoros: 0,
+      completed: false,
+      subtasks: [],
+    });
+    setQuickTitle('');
+  };
+
+  const handleRolloverYesterday = () => {
+    yesterdayPendingTasks.forEach((task) => {
+      upsertTask({
+        id: task.id,
+        title: task.title,
+        description: task.description,
+        dateKey: todayKey,
+        timeLabel: task.timeLabel,
+        subjectId: task.subjectId,
+        priority: task.priority,
+        estimatedPomodoros: task.estimatedPomodoros,
+        completedPomodoros: task.completedPomodoros,
+        completed: false,
+        subtasks: task.subtasks,
+      });
+    });
+  };
 
   const dayTasks = useMemo(
     () => state.tasks.filter((t) => t.dateKey === selectedDateKey),
@@ -124,6 +173,7 @@ export function PlannerScreen() {
     setEstPomodoros(2);
     setSubtasks([]);
     setNewSubtaskText('');
+    setSpacedRepetition(false);
     setModalOpen(true);
   };
 
@@ -154,11 +204,12 @@ export function PlannerScreen() {
     const trimmed = title.trim();
     if (!trimmed) return;
     const existing = state.tasks.find((t) => t.id === editingTaskId);
+    const baseDate = existing?.dateKey ?? selectedDateKey;
     upsertTask({
       id: editingTaskId,
       title: trimmed,
       description: description.trim() || undefined,
-      dateKey: existing?.dateKey ?? selectedDateKey,
+      dateKey: baseDate,
       timeLabel: timeLabel.trim() || undefined,
       subjectId,
       priority,
@@ -168,6 +219,22 @@ export function PlannerScreen() {
       completedAt: existing?.completedAt,
       subtasks,
     });
+    if (!editingTaskId && spacedRepetition) {
+      const reviewDates = buildSpacedRepetitionDates(baseDate);
+      reviewDates.forEach(({ offsetDays, dateKey }) => {
+        upsertTask({
+          title: lang === 'fa' ? `مرور (+${localizeDigits(offsetDays, 'fa')} روز): ${trimmed}` : `Review (+${offsetDays}d): ${trimmed}`,
+          description: lang === 'fa' ? 'جلسه مرور هوشمند با فاصله (Spaced Repetition)' : 'Scheduled Spaced Repetition review',
+          dateKey,
+          subjectId,
+          priority: 'medium',
+          estimatedPomodoros: 1,
+          completedPomodoros: 0,
+          completed: false,
+          subtasks: [],
+        });
+      });
+    }
     setModalOpen(false);
   };
 
@@ -238,18 +305,22 @@ export function PlannerScreen() {
         <RemindersModal embedded defaultDateKey={selectedDateKey} />
       ) : (
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        <View style={isWide ? [styles.bentoGrid, { flexDirection: isRTL ? 'row-reverse' : 'row' }] : null}>
+        <View style={isWide ? { flex: 0.85 } : null}>
         {/* Clean, Uncluttered Hero Greeting Card */}
         <View style={[styles.heroCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <View style={[styles.heroTopUtility, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
             <View style={[styles.heroBadgesCluster, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
-              <View style={[styles.streakPill, { backgroundColor: theme.primarySoft }]}>
+              <View style={[styles.streakPill, { backgroundColor: theme.primarySoft, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 4 }]}>
+                <Ionicons name="flame" size={13} color={theme.primary} />
                 <Text style={[styles.streakText, { color: theme.primary }]}>
-                  🔥 {localizeDigits(snapshot.currentStreakDays, lang)} {strings.progress.days}
+                  {localizeDigits(snapshot.currentStreakDays, lang)} {strings.progress.days}
                 </Text>
               </View>
-              <View style={[styles.streakPill, { backgroundColor: theme.accentSoft }]}>
+              <View style={[styles.streakPill, { backgroundColor: theme.accentSoft, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 4 }]}>
+                <Ionicons name="sparkles" size={13} color={theme.accent} />
                 <Text style={[styles.streakText, { color: theme.accent }]}>
-                  ⭐ {localizeDigits(state.foxPoints, lang)} XP
+                  {localizeDigits(state.foxPoints, lang)} XP
                 </Text>
               </View>
             </View>
@@ -274,7 +345,7 @@ export function PlannerScreen() {
           <View style={[styles.heroRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
             <View style={{ flex: 1 }}>
               <Text style={[styles.heroTitle, { color: theme.text, textAlign: isRTL ? 'right' : 'left' }]}>
-                {strings.appName}
+                {lang === 'fa' ? 'برنامه و تمرکز امروز' : "Today's Focus"}
               </Text>
               <Text style={[styles.heroSubtitle, { color: theme.textSecondary, textAlign: isRTL ? 'right' : 'left' }]}>
                 {strings.planner.greeting}
@@ -293,7 +364,7 @@ export function PlannerScreen() {
                   },
                 ]}
               >
-                <Text style={{ fontSize: 15 }}>{todayMood ? todayMood.emoji : '🙂'}</Text>
+                <FoxMoodBadge score={todayMood ? todayMood.score : 3} size={22} active={Boolean(todayMood)} />
                 <Text style={{ color: theme.textSecondary, fontSize: 11.5, fontWeight: '700' }}>
                   {todayMood
                     ? lang === 'fa'
@@ -309,6 +380,8 @@ export function PlannerScreen() {
               mood={dayTasks.length > 0 && dayDoneCount === dayTasks.length ? 'celebrate' : 'study'}
               size={78}
               theme={theme}
+              level={foxRank.tier}
+              animated
             />
           </View>
 
@@ -355,11 +428,13 @@ export function PlannerScreen() {
           </View>
         </View>
 
+        </View>
+        <View style={isWide ? { flex: 1.25 } : null}>
         {/* Week Date Strip */}
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={[styles.weekStrip, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}
+          contentContainerStyle={[styles.weekStrip, { flexDirection: isRTL ? 'row-reverse' : 'row', flexGrow: 1, justifyContent: isRTL ? 'flex-end' : 'flex-start' }]}
         >
           {weekKeys.map((dk) => {
             const info = formatDateChip(dk, lang);
@@ -459,7 +534,7 @@ export function PlannerScreen() {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={[styles.filterRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}
+          contentContainerStyle={[styles.filterRow, { flexDirection: isRTL ? 'row-reverse' : 'row', flexGrow: 1, justifyContent: isRTL ? 'flex-end' : 'flex-start' }]}
         >
           {([
             ['all', strings.planner.filterAll],
@@ -511,8 +586,115 @@ export function PlannerScreen() {
           })}
         </ScrollView>
 
+        {/* Quick Add Inline Bar (Things 3 / Todoist style) */}
+        <View
+          style={[
+            styles.quickAddBar,
+            {
+              backgroundColor: theme.surface,
+              borderColor: theme.border,
+              flexDirection: isRTL ? 'row-reverse' : 'row',
+            },
+          ]}
+        >
+          <Ionicons name="flash-outline" size={18} color={theme.primary} />
+          <TextInput
+            value={quickTitle}
+            onChangeText={setQuickTitle}
+            onSubmitEditing={handleQuickAdd}
+            returnKeyType="done"
+            placeholder={
+              lang === 'fa' ? 'افزودن سریع برنامه (بنویس و Enter بزن)...' : 'Quick add task (type & press Enter)...'
+            }
+            placeholderTextColor={theme.textMuted}
+            style={[styles.quickAddInput, { color: theme.text, textAlign: isRTL ? 'right' : 'left' }]}
+          />
+          <TouchableOpacity
+            onPress={handleQuickAdd}
+            disabled={!quickTitle.trim()}
+            style={[
+              styles.quickAddBtn,
+              {
+                backgroundColor: quickTitle.trim() ? theme.primary : theme.surfaceMuted,
+              },
+            ]}
+          >
+            <Ionicons name="add" size={18} color={quickTitle.trim() ? '#FFFFFF' : theme.textMuted} />
+          </TouchableOpacity>
+        </View>
+
+        {/* Daily Rollover Banner when yesterday has unfinished tasks */}
+        {selectedDateKey === todayKey && yesterdayPendingTasks.length > 0 ? (
+          <TouchableOpacity
+            onPress={handleRolloverYesterday}
+            style={[
+              styles.rolloverBanner,
+              {
+                backgroundColor: theme.infoSoft,
+                borderColor: theme.info,
+                flexDirection: isRTL ? 'row-reverse' : 'row',
+              },
+            ]}
+          >
+            <Ionicons name="arrow-undo-outline" size={16} color={theme.info} />
+            <Text style={{ flex: 1, color: theme.text, fontSize: 12, fontWeight: '800', textAlign: isRTL ? 'right' : 'left' }}>
+              {lang === 'fa'
+                ? `${localizeDigits(yesterdayPendingTasks.length, 'fa')} برنامه انجام‌نشده از دیروز داری — انتقال به امروز؟`
+                : `${yesterdayPendingTasks.length} unfinished tasks from yesterday — move to today?`}
+            </Text>
+            <Text style={{ color: theme.info, fontSize: 12, fontWeight: '900' }}>
+              {lang === 'fa' ? 'انتقال' : 'Move'}
+            </Text>
+          </TouchableOpacity>
+        ) : null}
+
+        {/* List vs Visual Daily Timeline Switcher */}
+        <View style={[styles.viewSwitchRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+          <Text style={{ color: theme.textSecondary, fontSize: 12.5, fontWeight: '800' }}>
+            {lang === 'fa' ? 'نمای نمایش برنامه‌ها' : 'Task View'}
+          </Text>
+          <View style={[styles.viewSwitchPill, { backgroundColor: theme.surface, borderColor: theme.border, flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+            {([
+              { key: 'list' as const, icon: 'list-outline', fa: 'لیست', en: 'List' },
+              { key: 'timeline' as const, icon: 'time-outline', fa: 'خط زمان', en: 'Timeline' },
+            ]).map((v) => {
+              const active = taskViewMode === v.key;
+              return (
+                <TouchableOpacity
+                  key={v.key}
+                  onPress={() => setTaskViewMode(v.key)}
+                  style={[
+                    styles.viewSwitchBtn,
+                    {
+                      backgroundColor: active ? theme.primarySoft : 'transparent',
+                      flexDirection: isRTL ? 'row-reverse' : 'row',
+                    },
+                  ]}
+                >
+                  <Ionicons name={v.icon as never} size={14} color={active ? theme.primary : theme.textMuted} />
+                  <Text style={{ color: active ? theme.primary : theme.textMuted, fontSize: 11.5, fontWeight: '800' }}>
+                    {lang === 'fa' ? v.fa : v.en}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
+
         {/* Task List */}
-        {filteredTasks.length === 0 ? (
+        {taskViewMode === 'timeline' ? (
+          <DailyTimelineView
+            tasks={filteredTasks}
+            subjects={state.subjects}
+            theme={theme}
+            lang={lang}
+            isRTL={isRTL}
+            onToggleComplete={toggleTaskComplete}
+            onStartPomodoro={startPomodoroForTask}
+            onEditTask={openEditTask}
+            onNewTask={openNewTask}
+          />
+        ) : filteredTasks.length === 0 ? (
           <View style={[styles.emptyBox, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <FoxMascot mood="calm" size={76} theme={theme} />
             <Text style={[styles.emptyTitle, { color: theme.text }]}>{strings.planner.emptyTitle}</Text>
@@ -663,13 +845,15 @@ export function PlannerScreen() {
             );
           })
         )}
+        </View>
+        </View>
       </ScrollView>
       )}
 
       {/* Add / Edit Task Modal */}
       <Modal visible={modalOpen} transparent animationType="slide" onRequestClose={() => setModalOpen(false)}>
         <View style={styles.modalBackdrop}>
-          <View style={[styles.modalCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <View style={[styles.modalCard, { backgroundColor: theme.surface, borderColor: theme.border, maxWidth: modalMaxWidth }]}>
             <View style={[styles.modalHeader, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
               <Text style={[styles.modalTitle, { color: theme.text }]}>
                 {editingTaskId ? strings.planner.editTaskTitle : strings.planner.addTaskTitle}
@@ -792,15 +976,48 @@ export function PlannerScreen() {
                     <TouchableOpacity onPress={() => setEstPomodoros((c) => Math.max(1, c - 1))}>
                       <Ionicons name="remove-circle" size={22} color={theme.textMuted} />
                     </TouchableOpacity>
-                    <Text style={{ color: theme.text, fontWeight: '800', fontSize: 15 }}>
-                      🍅 {localizeDigits(estPomodoros, lang)}
-                    </Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                      <Ionicons name="timer-outline" size={15} color={theme.primary} />
+                      <Text style={{ color: theme.text, fontWeight: '800', fontSize: 15 }}>
+                        {localizeDigits(estPomodoros, lang)}
+                      </Text>
+                    </View>
                     <TouchableOpacity onPress={() => setEstPomodoros((c) => Math.min(12, c + 1))}>
                       <Ionicons name="add-circle" size={22} color={theme.primary} />
                     </TouchableOpacity>
                   </View>
                 </View>
               </View>
+
+              {/* Spaced Repetition Toggle (for new tasks) */}
+              {!editingTaskId ? (
+                <TouchableOpacity
+                  onPress={() => setSpacedRepetition((v) => !v)}
+                  activeOpacity={0.8}
+                  style={[
+                    styles.srToggleCard,
+                    {
+                      backgroundColor: spacedRepetition ? theme.primarySoft : theme.surfaceElevated,
+                      borderColor: spacedRepetition ? theme.primary : theme.border,
+                      flexDirection: isRTL ? 'row-reverse' : 'row',
+                    },
+                  ]}
+                >
+                  <Ionicons
+                    name={spacedRepetition ? 'checkbox' : 'square-outline'}
+                    size={20}
+                    color={spacedRepetition ? theme.primary : theme.textMuted}
+                  />
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: theme.text, fontSize: 12.5, fontWeight: '800', textAlign: isRTL ? 'right' : 'left' }}>
+                      {lang === 'fa' ? 'مرور هوشمند با فاصله (۱، ۳، ۷ و ۳۰ روز بعد)' : 'Smart Spaced Repetition (+1, +3, +7, +30d)'}
+                    </Text>
+                    <Text style={{ color: theme.textMuted, fontSize: 11, textAlign: isRTL ? 'right' : 'left' }}>
+                      {lang === 'fa' ? 'جلسات مرور به‌صورت خودکار در تقویم ثبت می‌شوند' : 'Auto-schedules 4 review sessions on your calendar'}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+              ) : null}
 
               {/* Subtasks Builder */}
               <Text style={[styles.fieldLabel, { color: theme.textSecondary, textAlign: isRTL ? 'right' : 'left' }]}>
@@ -871,7 +1088,7 @@ export function PlannerScreen() {
       {/* Subject Manager Modal */}
       <Modal visible={subjectModalOpen} transparent animationType="fade" onRequestClose={() => setSubjectModalOpen(false)}>
         <View style={styles.modalBackdrop}>
-          <View style={[styles.modalCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <View style={[styles.modalCard, { backgroundColor: theme.surface, borderColor: theme.border, maxWidth: modalMaxWidth }]}>
             <View style={[styles.modalHeader, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
               <Text style={[styles.modalTitle, { color: theme.text }]}>{strings.planner.manageSubjects}</Text>
               <TouchableOpacity onPress={() => setSubjectModalOpen(false)}>
@@ -990,12 +1207,62 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
     borderRadius: 13,
   },
+  bentoGrid: { gap: 16, alignItems: 'flex-start' },
+  quickAddBar: {
+    alignItems: 'center',
+    gap: 10,
+    borderRadius: 16,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    marginBottom: 10,
+  },
+  quickAddInput: { flex: 1, fontSize: 13.5, paddingVertical: 4 },
+  quickAddBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  viewSwitchRow: {
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  viewSwitchPill: {
+    borderRadius: 13,
+    borderWidth: 1,
+    padding: 3,
+    gap: 3,
+  },
+  viewSwitchBtn: {
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 10,
+  },
+  rolloverBanner: {
+    alignItems: 'center',
+    gap: 8,
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    marginBottom: 10,
+  },
   scrollContent: { padding: 16, paddingBottom: 110 },
   heroCard: {
     borderRadius: 26,
     borderWidth: 1,
     padding: 18,
     marginBottom: 14,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.08,
+    shadowRadius: 16,
+    elevation: 2,
   },
   heroTopUtility: { alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
   heroBadgesCluster: { alignItems: 'center', gap: 6 },
@@ -1133,15 +1400,25 @@ const styles = StyleSheet.create({
   iconBtn: { padding: 6 },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.65)',
+    backgroundColor: 'rgba(6, 10, 18, 0.72)',
     justifyContent: 'center',
+    alignItems: 'center',
     padding: 16,
   },
   modalCard: {
+    width: '100%',
     borderRadius: 22,
     borderWidth: 1,
     padding: 18,
     maxHeight: '88%',
+  },
+  srToggleCard: {
+    alignItems: 'center',
+    gap: 10,
+    padding: 11,
+    borderRadius: 14,
+    borderWidth: 1,
+    marginBottom: 10,
   },
   modalHeader: { justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 },
   modalTitle: { fontSize: 17, fontWeight: '800' },

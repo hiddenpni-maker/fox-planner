@@ -7,31 +7,73 @@ import {
   type TextProps,
   type TextStyle,
 } from 'react-native';
+import { applyTextTone } from '../i18n/textTones';
 import { FoxStoreContext } from '../store/FoxStoreContext';
 import { buildScaledTextStyle } from '../theme/typography';
+import type { LanguageCode, TextToneId } from '../types/planner';
 
-/** Global themed Text component applying the chosen Persian font family and responsive font scale. */
-export function Text({ style, ...rest }: TextProps) {
-  const store = useContext(FoxStoreContext);
-  const fontPreset = store?.state.fontFamilyPreset ?? 'vazirmatn';
-  const scalePreset = store?.state.fontScalePreset ?? 'md';
-  const fontsReady = store?.fontsReady ?? false;
-
-  const flat = StyleSheet.flatten(style) as TextStyle | undefined;
-  const resolved = buildScaledTextStyle(flat ?? {}, fontPreset, scalePreset, fontsReady);
-
-  return <RNText {...rest} style={resolved} />;
+export interface FoxTextProps extends TextProps {
+  /** When true, skips active textTone substitution (useful for tone preview cards). */
+  rawTone?: boolean;
 }
 
-/** Global themed TextInput component matching user font family and font size multiplier. */
-export function TextInput({ style, ...rest }: TextInputProps) {
+export interface FoxTextInputProps extends TextInputProps {
+  /** When true, skips active textTone substitution on placeholder. */
+  rawTone?: boolean;
+}
+
+function transformChildren(
+  children: React.ReactNode,
+  tone: TextToneId,
+  lang: LanguageCode
+): React.ReactNode {
+  if (tone === 'standard' || lang !== 'fa' || children == null) return children;
+  if (typeof children === 'string') {
+    return applyTextTone(children, tone, lang);
+  }
+  if (Array.isArray(children)) {
+    return children.map((child) =>
+      typeof child === 'string' ? applyTextTone(child, tone, lang) : child
+    );
+  }
+  return children;
+}
+
+/** Global themed Text component applying Persian font, responsive scale, and active Text Tone. */
+export function Text({ style, children, rawTone, ...rest }: FoxTextProps) {
   const store = useContext(FoxStoreContext);
-  const fontPreset = store?.state.fontFamilyPreset ?? 'vazirmatn';
+  const fontPreset = store?.state.fontFamilyPreset ?? 'ibmPlex';
   const scalePreset = store?.state.fontScalePreset ?? 'md';
   const fontsReady = store?.fontsReady ?? false;
+  const textTone = store?.state.textTone ?? 'standard';
+  const lang = store?.state.language ?? 'fa';
 
   const flat = StyleSheet.flatten(style) as TextStyle | undefined;
   const resolved = buildScaledTextStyle(flat ?? {}, fontPreset, scalePreset, fontsReady);
+  const renderedChildren = rawTone ? children : transformChildren(children, textTone, lang);
 
-  return <RNTextInput {...rest} style={resolved} />;
+  return (
+    <RNText {...rest} style={resolved}>
+      {renderedChildren}
+    </RNText>
+  );
+}
+
+/** Global themed TextInput component matching user font, scale, and active Text Tone placeholders. */
+export function TextInput({ style, placeholder, rawTone, ...rest }: FoxTextInputProps) {
+  const store = useContext(FoxStoreContext);
+  const fontPreset = store?.state.fontFamilyPreset ?? 'ibmPlex';
+  const scalePreset = store?.state.fontScalePreset ?? 'md';
+  const fontsReady = store?.fontsReady ?? false;
+  const textTone = store?.state.textTone ?? 'standard';
+  const lang = store?.state.language ?? 'fa';
+
+  const flat = StyleSheet.flatten(style) as TextStyle | undefined;
+  const resolved = buildScaledTextStyle(flat ?? {}, fontPreset, scalePreset, fontsReady);
+  const resolvedPlaceholder =
+    !rawTone && typeof placeholder === 'string'
+      ? applyTextTone(placeholder, textTone, lang)
+      : placeholder;
+
+  return <RNTextInput {...rest} placeholder={resolvedPlaceholder} style={resolved} />;
 }

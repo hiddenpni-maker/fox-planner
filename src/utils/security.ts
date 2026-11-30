@@ -181,14 +181,19 @@ export function parseAndValidateBackup(rawJson: string): FoxPlannerState | null 
     return {
       version: typeof parsed.version === 'number' ? parsed.version : 2,
       language: parsed.language === 'en' ? 'en' : 'fa',
+      textTone: parsed.textTone === 'roast' ? 'roast' : 'standard',
       theme: normalizeThemePreset(parsed.theme),
       fontFamilyPreset:
+        parsed.fontFamilyPreset === 'ibmPlex' ||
+        parsed.fontFamilyPreset === 'vazirmatn' ||
+        parsed.fontFamilyPreset === 'rubik' ||
+        parsed.fontFamilyPreset === 'noto' ||
         parsed.fontFamilyPreset === 'baloo' ||
         parsed.fontFamilyPreset === 'readex' ||
         parsed.fontFamilyPreset === 'lalezar' ||
         parsed.fontFamilyPreset === 'system'
           ? parsed.fontFamilyPreset
-          : 'vazirmatn',
+          : 'ibmPlex',
       fontScalePreset:
         parsed.fontScalePreset === 'sm' ||
         parsed.fontScalePreset === 'lg' ||
@@ -209,6 +214,7 @@ export function parseAndValidateBackup(rawJson: string): FoxPlannerState | null 
           ? Math.min(720, Math.round(parsed.dailyGoalMinutes))
           : 120,
       foxPoints: typeof parsed.foxPoints === 'number' && parsed.foxPoints >= 0 ? Math.round(parsed.foxPoints) : 0,
+      streakFreezes: typeof parsed.streakFreezes === 'number' && parsed.streakFreezes >= 0 ? Math.round(parsed.streakFreezes) : 0,
       hasCompletedOnboarding: Boolean(parsed.hasCompletedOnboarding),
       celebrationSoundsEnabled: parsed.celebrationSoundsEnabled !== false,
       subjects: parsed.subjects,
@@ -228,6 +234,22 @@ export function parseAndValidateBackup(rawJson: string): FoxPlannerState | null 
       },
       bookmarkedGuideIds: Array.isArray(parsed.bookmarkedGuideIds) ? parsed.bookmarkedGuideIds : [],
       wellnessLogs: Array.isArray(parsed.wellnessLogs) ? parsed.wellnessLogs : [],
+      aiConfig: {
+        mode: parsed.aiConfig?.mode === 'byok' ? 'byok' : 'free_proxy',
+        provider:
+          parsed.aiConfig?.provider === 'openai' || parsed.aiConfig?.provider === 'openrouter'
+            ? parsed.aiConfig.provider
+            : 'gemini',
+        userApiKey: typeof parsed.aiConfig?.userApiKey === 'string' ? parsed.aiConfig.userApiKey : '',
+        model: typeof parsed.aiConfig?.model === 'string' ? parsed.aiConfig.model : '',
+        proxyUrl: typeof parsed.aiConfig?.proxyUrl === 'string' ? parsed.aiConfig.proxyUrl : '',
+        freeUsedToday:
+          typeof parsed.aiConfig?.freeUsedToday === 'number' && parsed.aiConfig.freeUsedToday >= 0
+            ? Math.round(parsed.aiConfig.freeUsedToday)
+            : 0,
+        freeUsageDateKey:
+          typeof parsed.aiConfig?.freeUsageDateKey === 'string' ? parsed.aiConfig.freeUsageDateKey : '',
+      },
     };
   } catch {
     return null;

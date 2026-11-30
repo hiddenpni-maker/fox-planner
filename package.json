@@ -1,11 +1,14 @@
 {
   "name": "fox-planner",
-  "version": "1.0.0",
+  "version": "2.2.6",
   "main": "index.ts",
   "dependencies": {
     "@expo-google-fonts/baloo-bhaijaan-2": "^0.4.2",
     "@expo-google-fonts/lalezar": "^0.4.1",
     "@expo-google-fonts/readex-pro": "^0.4.1",
+    "@expo-google-fonts/ibm-plex-sans-arabic": "^0.4.1",
+    "@expo-google-fonts/noto-sans-arabic": "^0.4.1",
+    "@expo-google-fonts/rubik": "^0.4.1",
     "@expo-google-fonts/vazirmatn": "^0.4.1",
     "@expo/metro-runtime": "~58.0.17",
     "@expo/vector-icons": "^15.0.2",

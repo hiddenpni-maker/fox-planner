@@ -7,6 +7,7 @@ export type SoundCueKind = 'task' | 'pomodoro' | 'mood' | 'reminder' | 'levelUp'
 
 export interface SoundStyleMeta {
   id: SoundStyleId;
+  icon: string;
   emoji: string;
   nameFa: string;
   nameEn: string;
@@ -17,59 +18,66 @@ export interface SoundStyleMeta {
 export const SOUND_STYLES: SoundStyleMeta[] = [
   {
     id: 'crystal_kalimba',
+    icon: 'sparkles-outline',
     emoji: '✨',
     nameFa: 'بلور و کالیمبا',
     nameEn: 'Crystal Kalimba',
-    descFa: 'آکورد ملایم و کریستالی (پیشنهادی)',
-    descEn: 'Warm dreamy Cmaj9 kalimba chime',
+    descFa: 'صدای فلزی-بلورین ظریف با گرمای کالیمبا',
+    descEn: 'FM crystal bell attack with warm kalimba body',
   },
   {
     id: 'harp_breeze',
+    icon: 'leaf-outline',
     emoji: '🌿',
     nameFa: 'چنگ بهاری آرام',
     nameEn: 'Harp Breeze',
-    descFa: 'آرپژ نرم چنگ با پژواک طبیعت',
-    descEn: 'Ascending silky harp shimmer',
+    descFa: 'آرپژ روان چنگ روی گام پنتاتونیک',
+    descEn: 'Flowing pentatonic plucked harp arpeggio',
   },
   {
     id: 'marimba_joy',
+    icon: 'musical-notes-outline',
     emoji: '🎵',
-    nameFa: 'ماریمبای شاد',
-    nameEn: 'Marimba Joy',
-    descFa: 'ریتم چوبی پرانرژی و خوش‌صدا',
-    descEn: 'Bright upbeat wooden marimba pop',
+    nameFa: 'ماریمبای چوبی',
+    nameEn: 'Wooden Marimba',
+    descFa: 'ضربه چوبی کوتاه، خشک و پرانرژی',
+    descEn: 'Snappy percussive wooden marimba strike',
   },
   {
     id: 'fox_fanfare',
+    icon: 'trophy-outline',
     emoji: '🦊',
-    nameFa: 'تشویق پیروزی روباه',
-    nameEn: 'Fox Fanfare',
-    descFa: 'فنفار گرم پایان موفقیت‌ها',
-    descEn: 'Uplifting victory chord progression',
+    nameFa: 'آکورد پیانو Lo-Fi',
+    nameEn: 'Lo-Fi Rhodes Chord',
+    descFa: 'آکورد گرم پیانو الکتریک برای موفقیت‌ها',
+    descEn: 'Warm detuned electric piano victory chord',
   },
   {
     id: 'zen_bell',
+    icon: 'moon-outline',
     emoji: '🧘',
-    nameFa: 'زنگ ذن و مدیتیشن',
-    nameEn: 'Zen Singing Bell',
-    descFa: 'زنگ عمیق و آرامش‌بخش ذهن',
-    descEn: 'Deep resonant mindfulness bowl',
+    nameFa: 'کاسه تبتی (ذن)',
+    nameEn: 'Tibetan Zen Bowl',
+    descFa: 'طنین عمیق و طولانی کاسه تبتی با لرزش آرام',
+    descEn: 'Deep resonant Tibetan bowl with beating overtones',
   },
   {
     id: 'magic_sparkle',
+    icon: 'game-controller-outline',
     emoji: '🌟',
-    nameFa: 'جرقه جادویی',
-    nameEn: 'Magic Sparkle',
-    descFa: 'نُت‌های درخشان و فانتزی سریع',
-    descEn: 'Glittering ascending fairy notes',
+    nameFa: 'لول‌آپ رترو (۸-بیت)',
+    nameEn: 'Retro 8-Bit Level Up',
+    descFa: 'صدای شاد و کلاسیک بازی‌های رترو برای XP',
+    descEn: 'Playful chiptune square-wave level-up chime',
   },
   {
     id: 'cozy_pop',
+    icon: 'water-outline',
     emoji: '🫧',
-    nameFa: 'حباب بامزه',
-    nameEn: 'Cozy Bubble Pop',
-    descFa: 'صدای کوتاه و شیرین دوحبابی',
-    descEn: 'Cute gentle two-note bubble pop',
+    nameFa: 'قطره آب مینیمال',
+    nameEn: 'Minimal Water Drop',
+    descFa: 'پاپ کوتاه و مدرن شبیه اپلیکیشن‌های iOS',
+    descEn: 'Crisp upward pitch-bend water droplet pop',
   },
 ];
 
@@ -81,83 +89,6 @@ const SOUND_ASSETS: Record<SoundStyleId, number> = {
   zen_bell: require('../../assets/sounds/zen_bell.wav'),
   magic_sparkle: require('../../assets/sounds/magic_sparkle.wav'),
   cozy_pop: require('../../assets/sounds/cozy_pop.wav'),
-};
-
-interface WebSynthNote {
-  t: number;
-  f: number;
-  dur: number;
-  vol?: number;
-  type?: OscillatorType;
-}
-
-const WEB_SYNTH_PATTERNS: Record<SoundStyleId, { notes: WebSynthNote[]; reverbDelay?: number }> = {
-  crystal_kalimba: {
-    reverbDelay: 0.09,
-    notes: [
-      { t: 0.0, f: 523.25, dur: 0.6, type: 'sine' },
-      { t: 0.075, f: 659.25, dur: 0.6, type: 'sine' },
-      { t: 0.15, f: 783.99, dur: 0.65, type: 'triangle' },
-      { t: 0.225, f: 987.77, dur: 0.72, type: 'sine' },
-      { t: 0.3, f: 1174.66, dur: 0.85, vol: 0.1, type: 'sine' },
-    ],
-  },
-  harp_breeze: {
-    reverbDelay: 0.08,
-    notes: [
-      { t: 0.0, f: 392.0, dur: 0.65, type: 'triangle' },
-      { t: 0.055, f: 493.88, dur: 0.65, type: 'sine' },
-      { t: 0.11, f: 587.33, dur: 0.65, type: 'triangle' },
-      { t: 0.165, f: 783.99, dur: 0.75, type: 'sine' },
-      { t: 0.23, f: 987.77, dur: 0.82, type: 'sine' },
-      { t: 0.31, f: 1174.66, dur: 0.9, type: 'sine' },
-    ],
-  },
-  marimba_joy: {
-    reverbDelay: 0.05,
-    notes: [
-      { t: 0.0, f: 587.33, dur: 0.24, type: 'sine' },
-      { t: 0.085, f: 739.99, dur: 0.26, type: 'sine' },
-      { t: 0.17, f: 880.0, dur: 0.34, type: 'sine' },
-      { t: 0.26, f: 1174.66, dur: 0.45, type: 'triangle' },
-    ],
-  },
-  fox_fanfare: {
-    reverbDelay: 0.07,
-    notes: [
-      { t: 0.0, f: 523.25, dur: 0.25, type: 'triangle' },
-      { t: 0.095, f: 659.25, dur: 0.25, type: 'triangle' },
-      { t: 0.19, f: 783.99, dur: 0.28, type: 'triangle' },
-      { t: 0.3, f: 1046.5, dur: 0.75, vol: 0.12, type: 'sine' },
-      { t: 0.3, f: 523.25, dur: 0.75, vol: 0.08, type: 'sine' },
-      { t: 0.3, f: 783.99, dur: 0.75, vol: 0.08, type: 'triangle' },
-    ],
-  },
-  zen_bell: {
-    reverbDelay: 0.12,
-    notes: [
-      { t: 0.0, f: 432.0, dur: 1.45, vol: 0.13, type: 'sine' },
-      { t: 0.0, f: 864.0, dur: 1.15, vol: 0.05, type: 'sine' },
-      { t: 0.02, f: 648.0, dur: 1.1, vol: 0.04, type: 'sine' },
-    ],
-  },
-  magic_sparkle: {
-    reverbDelay: 0.06,
-    notes: [
-      { t: 0.0, f: 783.99, dur: 0.35, type: 'sine' },
-      { t: 0.045, f: 987.77, dur: 0.35, type: 'sine' },
-      { t: 0.09, f: 1174.66, dur: 0.4, type: 'triangle' },
-      { t: 0.14, f: 1567.98, dur: 0.55, type: 'sine' },
-      { t: 0.2, f: 1975.53, dur: 0.65, vol: 0.08, type: 'sine' },
-    ],
-  },
-  cozy_pop: {
-    reverbDelay: 0.04,
-    notes: [
-      { t: 0.0, f: 480.0, dur: 0.16, vol: 0.13, type: 'sine' },
-      { t: 0.075, f: 720.0, dur: 0.22, vol: 0.12, type: 'sine' },
-    ],
-  },
 };
 
 const playerCache: Partial<Record<SoundStyleId, AudioPlayer>> = {};
@@ -222,6 +153,11 @@ export async function triggerHaptic(kind: 'light' | 'medium' | 'success' | 'warn
   }
 }
 
+/**
+ * Distinct acoustic-modeled Web Audio synthesizer so every sound style has its own
+ * unmistakable instrument timbre (FM crystal, wooden marimba, Lo-Fi Rhodes, Tibetan bowl,
+ * 8-bit chiptune, plucked harp, and iOS-style water droplet).
+ */
 function playWebRichPattern(styleId: SoundStyleId): void {
   try {
     const AudioCtx =
@@ -232,41 +168,217 @@ function playWebRichPattern(styleId: SoundStyleId): void {
 
     const ctx = new AudioCtx();
     const now = ctx.currentTime;
-    const pattern = WEB_SYNTH_PATTERNS[styleId] ?? WEB_SYNTH_PATTERNS.crystal_kalimba;
+    const master = ctx.createGain();
+    master.gain.setValueAtTime(0.85, now);
+    master.connect(ctx.destination);
 
-    const masterGain = ctx.createGain();
-    masterGain.gain.setValueAtTime(0.85, now);
+    if (styleId === 'cozy_pop') {
+      // Modern iOS-style water droplet: fast upward pitch sweep + tiny second bubble
+      [
+        { t: 0, f0: 310, f1: 860, dur: 0.11, vol: 0.24 },
+        { t: 0.085, f0: 520, f1: 1180, dur: 0.12, vol: 0.16 },
+      ].forEach((b) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(b.f0, now + b.t);
+        osc.frequency.exponentialRampToValueAtTime(b.f1, now + b.t + b.dur);
+        g.gain.setValueAtTime(0.001, now + b.t);
+        g.gain.linearRampToValueAtTime(b.vol, now + b.t + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0008, now + b.t + b.dur);
+        osc.connect(g);
+        g.connect(master);
+        osc.start(now + b.t);
+        osc.stop(now + b.t + b.dur + 0.02);
+      });
+      return;
+    }
 
-    // Warm low-pass + soft echo tail for studio-like warmth
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(3400, now);
+    if (styleId === 'zen_bell') {
+      // Deep Tibetan singing bowl: beating dual fundamentals + metallic shimmer
+      const partials = [
+        { f: 220, vol: 0.22, dur: 1.9 },
+        { f: 223.2, vol: 0.14, dur: 1.85 },
+        { f: 586.5, vol: 0.08, dur: 1.35 },
+        { f: 1122, vol: 0.035, dur: 0.9 },
+      ];
+      partials.forEach((p) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(p.f, now);
+        g.gain.setValueAtTime(0.0008, now);
+        g.gain.linearRampToValueAtTime(p.vol, now + 0.035);
+        g.gain.exponentialRampToValueAtTime(0.0004, now + p.dur);
+        osc.connect(g);
+        g.connect(master);
+        osc.start(now);
+        osc.stop(now + p.dur + 0.05);
+      });
+      return;
+    }
 
-    const delay = ctx.createDelay(0.5);
-    delay.delayTime.setValueAtTime(pattern.reverbDelay ?? 0.08, now);
-    const delayGain = ctx.createGain();
-    delayGain.gain.setValueAtTime(0.24, now);
+    if (styleId === 'marimba_joy') {
+      // Percussive wooden marimba: snappy decay + 4th harmonic bar knock
+      const hits = [
+        { t: 0, f: 392.0 },
+        { t: 0.08, f: 523.25 },
+        { t: 0.16, f: 659.25 },
+      ];
+      hits.forEach((h) => {
+        const start = now + h.t;
+        const fund = ctx.createOscillator();
+        const over = ctx.createOscillator();
+        const fg = ctx.createGain();
+        const og = ctx.createGain();
+        fund.type = 'sine';
+        over.type = 'triangle';
+        fund.frequency.setValueAtTime(h.f * 1.03, start);
+        fund.frequency.exponentialRampToValueAtTime(h.f, start + 0.018);
+        over.frequency.setValueAtTime(h.f * 3.98, start);
 
-    filter.connect(masterGain);
-    filter.connect(delay);
-    delay.connect(delayGain);
-    delayGain.connect(masterGain);
-    masterGain.connect(ctx.destination);
+        fg.gain.setValueAtTime(0.001, start);
+        fg.gain.linearRampToValueAtTime(0.24, start + 0.006);
+        fg.gain.exponentialRampToValueAtTime(0.0008, start + 0.19);
 
-    pattern.notes.forEach((n) => {
-      const osc = ctx.createOscillator();
+        og.gain.setValueAtTime(0.001, start);
+        og.gain.linearRampToValueAtTime(0.11, start + 0.004);
+        og.gain.exponentialRampToValueAtTime(0.0008, start + 0.055);
+
+        fund.connect(fg);
+        over.connect(og);
+        fg.connect(master);
+        og.connect(master);
+        fund.start(start);
+        over.start(start);
+        fund.stop(start + 0.22);
+        over.stop(start + 0.08);
+      });
+      return;
+    }
+
+    if (styleId === 'magic_sparkle') {
+      // Crisp 8-bit chiptune square-wave level-up fanfare
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(2600, now);
+      filter.connect(master);
+
+      const notes = [
+        { t: 0.0, f: 523.25, dur: 0.075 },
+        { t: 0.07, f: 659.25, dur: 0.075 },
+        { t: 0.14, f: 783.99, dur: 0.075 },
+        { t: 0.21, f: 1046.5, dur: 0.24 },
+      ];
+      notes.forEach((n) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(n.f, now + n.t);
+        g.gain.setValueAtTime(0.001, now + n.t);
+        g.gain.linearRampToValueAtTime(0.09, now + n.t + 0.006);
+        g.gain.exponentialRampToValueAtTime(0.0008, now + n.t + n.dur);
+        osc.connect(g);
+        g.connect(filter);
+        osc.start(now + n.t);
+        osc.stop(now + n.t + n.dur + 0.02);
+      });
+      return;
+    }
+
+    if (styleId === 'fox_fanfare') {
+      // Warm Lo-Fi Rhodes electric piano chord swell (Fmaj9)
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(1600, now);
+      filter.frequency.exponentialRampToValueAtTime(680, now + 1.0);
+      filter.connect(master);
+
+      const chord = [261.63, 329.63, 392.0, 493.88, 587.33];
+      chord.forEach((freq, idx) => {
+        const start = now + idx * 0.022;
+        const oscA = ctx.createOscillator();
+        const oscB = ctx.createOscillator();
+        const g = ctx.createGain();
+        oscA.type = 'triangle';
+        oscB.type = 'sawtooth';
+        oscA.frequency.setValueAtTime(freq, start);
+        oscB.frequency.setValueAtTime(freq * 1.004, start);
+        g.gain.setValueAtTime(0.0008, start);
+        g.gain.linearRampToValueAtTime(0.065, start + 0.045);
+        g.gain.exponentialRampToValueAtTime(0.0006, start + 1.05);
+        oscA.connect(g);
+        oscB.connect(g);
+        g.connect(filter);
+        oscA.start(start);
+        oscB.start(start);
+        oscA.stop(start + 1.1);
+        oscB.stop(start + 1.1);
+      });
+      return;
+    }
+
+    if (styleId === 'harp_breeze') {
+      // Silky plucked harp glissando with gentle delay echo
+      const delay = ctx.createDelay(0.4);
+      delay.delayTime.setValueAtTime(0.11, now);
+      const dg = ctx.createGain();
+      dg.gain.setValueAtTime(0.28, now);
+      delay.connect(dg);
+      dg.connect(master);
+
+      const notes = [329.63, 392.0, 493.88, 587.33, 783.99, 987.77];
+      notes.forEach((freq, idx) => {
+        const start = now + idx * 0.048;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, start);
+        g.gain.setValueAtTime(0.001, start);
+        g.gain.linearRampToValueAtTime(0.11, start + 0.008);
+        g.gain.exponentialRampToValueAtTime(0.0005, start + 0.65);
+        osc.connect(g);
+        g.connect(master);
+        g.connect(delay);
+        osc.start(start);
+        osc.stop(start + 0.7);
+      });
+      return;
+    }
+
+    // Default: crystal_kalimba — FM metallic bell shimmer + warm sine body
+    const notes = [
+      { t: 0, f: 523.25 },
+      { t: 0.09, f: 783.99 },
+      { t: 0.18, f: 1046.5 },
+    ];
+    notes.forEach((n) => {
+      const start = now + n.t;
+      const carrier = ctx.createOscillator();
+      const mod = ctx.createOscillator();
+      const modGain = ctx.createGain();
       const g = ctx.createGain();
-      osc.type = n.type ?? 'sine';
-      const startAt = now + n.t;
-      const peak = n.vol ?? 0.11;
-      osc.frequency.setValueAtTime(n.f, startAt);
-      g.gain.setValueAtTime(0.0005, startAt);
-      g.gain.exponentialRampToValueAtTime(peak, startAt + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0004, startAt + n.dur);
-      osc.connect(g);
-      g.connect(filter);
-      osc.start(startAt);
-      osc.stop(startAt + n.dur + 0.03);
+
+      carrier.type = 'sine';
+      mod.type = 'sine';
+      carrier.frequency.setValueAtTime(n.f, start);
+      mod.frequency.setValueAtTime(n.f * 2.756, start);
+
+      modGain.gain.setValueAtTime(n.f * 0.9, start);
+      modGain.gain.exponentialRampToValueAtTime(0.01, start + 0.14);
+
+      g.gain.setValueAtTime(0.001, start);
+      g.gain.linearRampToValueAtTime(0.16, start + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0005, start + 0.62);
+
+      mod.connect(modGain);
+      modGain.connect(carrier.frequency);
+      carrier.connect(g);
+      g.connect(master);
+      mod.start(start);
+      carrier.start(start);
+      mod.stop(start + 0.66);
+      carrier.stop(start + 0.66);
     });
   } catch {
     // Ignore autoplay blocks gracefully.
