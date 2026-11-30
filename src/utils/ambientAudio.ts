@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import { createAudioPlayer, preload, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 
 export type AmbientSoundId = 'none' | 'rain' | 'brown' | 'wind';
 
@@ -16,6 +17,42 @@ export const AMBIENT_SOUND_OPTIONS: AmbientSoundOption[] = [
   { id: 'wind', icon: 'leaf-outline', labelFa: 'نسیم جنگل', labelEn: 'Forest Breeze' },
 ];
 
+type NativeAmbientKey = Exclude<AmbientSoundId, 'none'>;
+
+const NATIVE_AMBIENT_ASSETS: Record<NativeAmbientKey, number> = {
+  rain: require('../../assets/sounds/ambient_rain.wav'),
+  brown: require('../../assets/sounds/ambient_brown.wav'),
+  wind: require('../../assets/sounds/ambient_wind.wav'),
+};
+
+const nativePlayers: Partial<Record<NativeAmbientKey, AudioPlayer>> = {};
+let activeNativeKey: NativeAmbientKey | null = null;
+let nativeAudioModeReady = false;
+
+if (Platform.OS !== 'web') {
+  try {
+    (Object.keys(NATIVE_AMBIENT_ASSETS) as NativeAmbientKey[]).forEach((k) => {
+      void preload(NATIVE_AMBIENT_ASSETS[k]);
+    });
+  } catch {
+    // Ignore preloading errors in headless runtimes.
+  }
+}
+
+async function ensureNativeAmbientMode(): Promise<void> {
+  if (nativeAudioModeReady || Platform.OS === 'web') return;
+  nativeAudioModeReady = true;
+  try {
+    await setAudioModeAsync({
+      playsInSilentMode: true,
+      shouldPlayInBackground: true,
+      interruptionMode: 'mixWithOthers',
+    });
+  } catch {
+    // Fallback gracefully if device restricts background mode.
+  }
+}
+
 type WebAudioNodes = {
   ctx: AudioContext;
   source: AudioBufferSourceNode;
@@ -24,7 +61,7 @@ type WebAudioNodes = {
 
 let activeNodes: WebAudioNodes | null = null;
 
-function createNoiseBuffer(ctx: AudioContext, mode: Exclude<AmbientSoundId, 'none'>): AudioBuffer {
+function createNoiseBuffer(ctx: AudioContext, mode: NativeAmbientKey): AudioBuffer {
   const sampleRate = ctx.sampleRate;
   const length = sampleRate * 4;
   const buffer = ctx.createBuffer(1, length, sampleRate);
@@ -61,6 +98,15 @@ function createNoiseBuffer(ctx: AudioContext, mode: Exclude<AmbientSoundId, 'non
 }
 
 export function stopAmbientSound(): void {
+  if (activeNativeKey) {
+    try {
+      nativePlayers[activeNativeKey]?.pause();
+    } catch {
+      // Ignore native pause cleanup errors.
+    }
+    activeNativeKey = null;
+  }
+
   if (!activeNodes) return;
   try {
     activeNodes.source.stop();
@@ -73,9 +119,34 @@ export function stopAmbientSound(): void {
   activeNodes = null;
 }
 
-export function startAmbientSound(mode: AmbientSoundId, volume = 0.25): boolean {
+async function startNativeAmbient(mode: NativeAmbientKey, volume: number): Promise<void> {
+  try {
+    await ensureNativeAmbientMode();
+    let player = nativePlayers[mode];
+    if (!player) {
+      player = createAudioPlayer(NATIVE_AMBIENT_ASSETS[mode]);
+      player.loop = true;
+      nativePlayers[mode] = player;
+    } else {
+      await player.seekTo(0).catch(() => {});
+    }
+    player.loop = true;
+    player.volume = Math.max(0.15, Math.min(0.95, volume * 2.2));
+    activeNativeKey = mode;
+    player.play();
+  } catch {
+    // Ignore native playback errors gracefully.
+  }
+}
+
+export function startAmbientSound(mode: AmbientSoundId, volume = 0.28): boolean {
   stopAmbientSound();
-  if (mode === 'none' || Platform.OS !== 'web') return false;
+  if (mode === 'none') return false;
+
+  if (Platform.OS !== 'web') {
+    void startNativeAmbient(mode, volume);
+    return true;
+  }
 
   const g = globalThis as unknown as {
     AudioContext?: typeof AudioContext;

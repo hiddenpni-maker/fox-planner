@@ -1,6 +1,41 @@
 import { Platform } from 'react-native';
+import { createAudioPlayer, preload, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 
 export type BreathingPhase = 'inhale' | 'holdFull' | 'exhale' | 'holdEmpty';
+
+type NativeBreathKey = 'inhale' | 'exhale';
+
+const NATIVE_BREATH_ASSETS: Record<NativeBreathKey, number> = {
+  inhale: require('../../assets/sounds/breath_inhale.wav'),
+  exhale: require('../../assets/sounds/breath_exhale.wav'),
+};
+
+const nativeBreathPlayers: Partial<Record<NativeBreathKey, AudioPlayer>> = {};
+let activeNativeBreath: NativeBreathKey | null = null;
+let nativeBreathModeReady = false;
+
+if (Platform.OS !== 'web') {
+  try {
+    void preload(NATIVE_BREATH_ASSETS.inhale);
+    void preload(NATIVE_BREATH_ASSETS.exhale);
+  } catch {
+    // Ignore preloading errors in headless runtimes.
+  }
+}
+
+async function ensureNativeBreathMode(): Promise<void> {
+  if (nativeBreathModeReady || Platform.OS === 'web') return;
+  nativeBreathModeReady = true;
+  try {
+    await setAudioModeAsync({
+      playsInSilentMode: true,
+      shouldPlayInBackground: false,
+      interruptionMode: 'mixWithOthers',
+    });
+  } catch {
+    // Ignore unsupported audio mode options.
+  }
+}
 
 let activeCtx: AudioContext | null = null;
 
@@ -25,6 +60,15 @@ function createVelvetBreathBuffer(ctx: AudioContext, durationSec: number): Audio
 }
 
 export function stopBreathingAudio(): void {
+  if (activeNativeBreath) {
+    try {
+      nativeBreathPlayers[activeNativeBreath]?.pause();
+    } catch {
+      // Ignore pause errors.
+    }
+    activeNativeBreath = null;
+  }
+
   if (!activeCtx) return;
   try {
     void activeCtx.close();
@@ -34,18 +78,40 @@ export function stopBreathingAudio(): void {
   activeCtx = null;
 }
 
+async function playNativeBreathPhase(phase: NativeBreathKey): Promise<void> {
+  try {
+    await ensureNativeBreathMode();
+    let player = nativeBreathPlayers[phase];
+    if (!player) {
+      player = createAudioPlayer(NATIVE_BREATH_ASSETS[phase]);
+      player.volume = 0.82;
+      nativeBreathPlayers[phase] = player;
+    } else {
+      await player.seekTo(0).catch(() => {});
+    }
+    activeNativeBreath = phase;
+    player.play();
+  } catch {
+    // Ignore native playback errors gracefully.
+  }
+}
+
 /**
- * Natural, soft breath-only audio cues for 4-4-4-4 Box Breathing:
+ * Natural, soft breath-only audio cues for 4-4-4-4 Box Breathing (Web + Android/iOS):
  * - Inhale: gentle rising soft air-intake breath (4s)
  * - Exhale: warm, lower-pitched soothing exhale sigh (4s)
- * - Hold / Rest phases: complete peaceful silence (as requested)
+ * - Hold / Rest phases: complete peaceful silence
  */
 export function playBreathingPhaseCue(phase: BreathingPhase, durationSec = 4.0): void {
   stopBreathingAudio();
-  if (Platform.OS !== 'web') return;
 
   // Complete peaceful silence during both hold/rest phases
   if (phase === 'holdFull' || phase === 'holdEmpty') {
+    return;
+  }
+
+  if (Platform.OS !== 'web') {
+    void playNativeBreathPhase(phase);
     return;
   }
 
