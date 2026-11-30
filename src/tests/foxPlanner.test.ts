@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict';
+﻿import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
 import test from 'node:test';
 import {
@@ -161,7 +161,7 @@ test('security validates PIN hashes, constant-time equality, filenames, and back
   assert.equal(restored.sessions.length, 0);
   assert.equal(getTheme('light').id, 'warmPaper');
   assert.equal(getTheme('dark').id, 'midnightSage');
-  assert.equal(Object.keys(THEME_PRESETS).length, 7);
+  assert.equal(Object.keys(THEME_PRESETS).length, 8);
   assert.equal(THEME_PRESETS.forestFox.pattern, 'forest');
   assert.equal(THEME_PRESETS.sakuraBlossom.category, 'patterned');
   assert.equal(THEME_PRESETS.midnightSage.category, 'minimal');
@@ -453,3 +453,4 @@ test('buildGeminiModelCandidates prioritizes custom model and deduplicates fallb
   assert.equal(custom[0], 'gemini-4-hydrogen');
   assert.equal(custom.filter((m) => m === 'gemini-4-hydrogen').length, 1);
 });
+
