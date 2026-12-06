@@ -41,10 +41,12 @@ import {
   getMoodPomodoroRecommendation,
   STREAK_FREEZE_COST,
 } from '../utils/rewards';
+import { RELEASE_CONFIG } from '../config/releaseConfig';
 import {
   checkForGitHubUpdate,
   compareSemver,
   isSafeHttpsUrl,
+  isStaleCachedApkFile,
   parseVersionManifest,
 } from '../utils/updater';
 
@@ -452,5 +454,14 @@ test('buildGeminiModelCandidates prioritizes custom model and deduplicates fallb
   const custom = buildGeminiModelCandidates('models/gemini-4-hydrogen');
   assert.equal(custom[0], 'gemini-4-hydrogen');
   assert.equal(custom.filter((m) => m === 'gemini-4-hydrogen').length, 1);
+});
+
+test('isStaleCachedApkFile detects old cached installers and keeps newer pending versions', () => {
+  assert.equal(RELEASE_CONFIG.appVersion, '2.4.1');
+  assert.equal(RELEASE_CONFIG.versionCode, 241);
+  assert.equal(isStaleCachedApkFile('fox-planner-2.4.0.apk', '2.4.1'), true);
+  assert.equal(isStaleCachedApkFile('fox-planner-2.4.1.apk', '2.4.1'), true);
+  assert.equal(isStaleCachedApkFile('fox-planner-2.5.0.apk', '2.4.1'), false);
+  assert.equal(isStaleCachedApkFile('user-backup.json', '2.4.1'), false);
 });
 

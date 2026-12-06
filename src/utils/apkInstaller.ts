@@ -1,11 +1,29 @@
 import { Platform } from 'react-native';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as IntentLauncher from 'expo-intent-launcher';
-import { isSafeHttpsUrl } from './updater';
+import { RELEASE_CONFIG } from '../config/releaseConfig';
+import { isSafeHttpsUrl, isStaleCachedApkFile } from './updater';
 
 export interface ApkInstallResult {
   status: 'launched' | 'unsupported' | 'error';
   message?: string;
+}
+
+/** Removes cached APKs from previously installed or outdated Fox Planner updates. */
+export async function cleanupStaleCachedApks(currentVersion: string = RELEASE_CONFIG.appVersion): Promise<void> {
+  if (Platform.OS !== 'android') return;
+  try {
+    const cacheDir = FileSystem.cacheDirectory;
+    if (!cacheDir) return;
+    const entries = await FileSystem.readDirectoryAsync(cacheDir);
+    for (const entry of entries) {
+      if (isStaleCachedApkFile(entry, currentVersion)) {
+        await FileSystem.deleteAsync(`${cacheDir}${entry}`, { idempotent: true }).catch(() => {});
+      }
+    }
+  } catch {
+    // Best-effort cleanup
+  }
 }
 
 /**
@@ -29,6 +47,8 @@ export async function downloadAndInstallApk(
     if (!cacheDir) {
       return { status: 'error', message: 'Cache directory unavailable' };
     }
+
+    await cleanupStaleCachedApks(RELEASE_CONFIG.appVersion);
 
     const safeVer = version.replace(/[^0-9A-Za-z._-]/g, '_');
     const targetUri = `${cacheDir}fox-planner-${safeVer}.apk`;

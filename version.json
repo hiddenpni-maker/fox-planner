@@ -1,9 +1,9 @@
 {
-  "version": "1.0.1",
-  "versionCode": 2,
-  "releaseDate": "2026-11-25",
-  "notesFa": "نسخه ۱.۰.۱: آیکون جدید اختصاصی با ترکیب دم روباه و کتاب + امضای دائمی اختصاصی Release (بدون اخطار Debug).",
-  "notesEn": "Release v1.0.1: Brand-new high-res Fox-Tail & Book app icon plus dedicated production Android Release signing.",
+  "version": "2.4.1",
+  "versionCode": 241,
+  "releaseDate": "2026-12-06",
+  "notesFa": "نسخه ۲.۴.۱: دستیار هوشمند Pni AI، بهبود تایمر پومودورو و همگام‌سازی کامل نسخه‌بندی و پاک‌سازی کش آپدیت.",
+  "notesEn": "Release v2.4.1: Pni AI study assistant, Pomodoro refinements, synchronized versioning, and automatic update cache cleanup.",
   "downloadPageUrl": "https://github.com/hiddenpni-maker/fox-planner/releases/latest",
   "apkUrls": {
     "universal": "https://github.com/hiddenpni-maker/fox-planner/releases/latest/download/fox-planner-universal.apk",

@@ -97,7 +97,7 @@
 - **Framework:** React Native `0.88` + Expo SDK `58` + TypeScript
 - **Audio & Media:** `expo-audio`, `expo-video`, `expo-image-picker`, `expo-document-picker`, `expo-notifications`, `expo-haptics`
 - **Typography & Graphics:** `react-native-svg`, `@expo-google-fonts/{vazirmatn,baloo-bhaijaan-2,readex-pro,lalezar}`
-- **Security & Testing:** `expo-crypto` (`SHA-256` PIN hashing), `node --test` unit test suite (`9/9` domain checks passing)
+- **Security & Testing:** `expo-crypto` (`SHA-256` PIN hashing), `node --test` unit test suite (`16/16` domain checks passing)
 
 ```bash
 # Install dependencies
@@ -111,7 +111,7 @@ npm test
 npx expo start --clear
 ```
 
-برای راهنمای کامل راه‌اندازی کلید امضا و انتشار نسخه روی گیت‌هاب، فایل [GITHUB_RELEASE_GUIDE.md](./GITHUB_RELEASE_GUIDE.md) را مطالعه کنید.
+برای راهنمای کامل راه‌اندازی کلید امضا و انتشار نسخه روی گیت‌هاب، فایل [docs/RELEASE_GUIDE.md](./docs/RELEASE_GUIDE.md) را مطالعه کنید.
 
 ---
 

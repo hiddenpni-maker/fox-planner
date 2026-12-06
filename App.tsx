@@ -29,6 +29,7 @@ import { FoxStoreProvider, useFoxStore } from './src/store/FoxStoreContext';
 import type { TabKey } from './src/types/planner';
 import { getFoxRank } from './src/utils/rewards';
 import { checkForGitHubUpdate, type UpdateManifest } from './src/utils/updater';
+import { cleanupStaleCachedApks } from './src/utils/apkInstaller';
 
 const TAB_ICONS: Record<TabKey, { active: string; inactive: string }> = {
   planner: { active: 'calendar', inactive: 'calendar-outline' },
@@ -117,6 +118,7 @@ function FoxPlannerShell() {
   useEffect(() => {
     if (!hydrated || locked) return;
     let active = true;
+    void cleanupStaleCachedApks(RELEASE_CONFIG.appVersion);
     void checkForGitHubUpdate(RELEASE_CONFIG).then((res) => {
       if (active && res.status === 'update_available') {
         setAvailableUpdate(res.latest);

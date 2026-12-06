@@ -163,3 +163,13 @@ export async function checkForGitHubUpdate(
     clearTimeout(timeoutId);
   }
 }
+
+/**
+ * Returns true if a cached Fox Planner APK filename belongs to the current
+ * or an older version so stale installers can be safely deleted.
+ */
+export function isStaleCachedApkFile(fileName: string, currentVersion: string): boolean {
+  const m = /^fox-planner-(\d+\.\d+\.\d+)\.apk$/i.exec(fileName.trim());
+  if (!m) return false;
+  return compareSemver(currentVersion, m[1]) <= 0;
+}
