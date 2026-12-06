@@ -1,9 +1,9 @@
 {
-  "version": "2.4.1",
-  "versionCode": 241,
+  "version": "2.4.2",
+  "versionCode": 242,
   "releaseDate": "2026-12-06",
-  "notesFa": "نسخه ۲.۴.۱: دستیار هوشمند Pni AI، بهبود تایمر پومودورو و همگام‌سازی کامل نسخه‌بندی و پاک‌سازی کش آپدیت.",
-  "notesEn": "Release v2.4.1: Pni AI study assistant, Pomodoro refinements, synchronized versioning, and automatic update cache cleanup.",
+  "notesFa": "نسخه ۲.۴.۲: پاک‌سازی خودکار فایل‌های APK قدیمی در کش، همگام‌سازی کامل نسخه‌بندی و بهبودهای پایداری.",
+  "notesEn": "Release v2.4.2: Automatic cleanup of stale cached update APKs, synchronized versioning, and stability improvements.",
   "downloadPageUrl": "https://github.com/hiddenpni-maker/fox-planner/releases/latest",
   "apkUrls": {
     "universal": "https://github.com/hiddenpni-maker/fox-planner/releases/latest/download/fox-planner-universal.apk",

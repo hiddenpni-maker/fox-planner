@@ -457,11 +457,11 @@ test('buildGeminiModelCandidates prioritizes custom model and deduplicates fallb
 });
 
 test('isStaleCachedApkFile detects old cached installers and keeps newer pending versions', () => {
-  assert.equal(RELEASE_CONFIG.appVersion, '2.4.1');
-  assert.equal(RELEASE_CONFIG.versionCode, 241);
-  assert.equal(isStaleCachedApkFile('fox-planner-2.4.0.apk', '2.4.1'), true);
-  assert.equal(isStaleCachedApkFile('fox-planner-2.4.1.apk', '2.4.1'), true);
-  assert.equal(isStaleCachedApkFile('fox-planner-2.5.0.apk', '2.4.1'), false);
-  assert.equal(isStaleCachedApkFile('user-backup.json', '2.4.1'), false);
+  assert.equal(RELEASE_CONFIG.appVersion, '2.4.2');
+  assert.equal(RELEASE_CONFIG.versionCode, 242);
+  assert.equal(isStaleCachedApkFile('fox-planner-2.4.1.apk', '2.4.2'), true);
+  assert.equal(isStaleCachedApkFile('fox-planner-2.4.2.apk', '2.4.2'), true);
+  assert.equal(isStaleCachedApkFile('fox-planner-2.5.0.apk', '2.4.2'), false);
+  assert.equal(isStaleCachedApkFile('user-backup.json', '2.4.2'), false);
 });
 
